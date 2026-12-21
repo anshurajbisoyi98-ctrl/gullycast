@@ -1,0 +1,46 @@
+# The whole site on one machine: https at the front, two copies of the server, Postgres and Redis.
+name: gullycast
+
+x-app: &app
+  image: gullycast
+  env_file: .env
+  environment:
+    PORT: 3000
+    DATABASE_URL: postgres://gully:${POSTGRES_PASSWORD}@postgres:5432/gully
+    REDIS_URL: redis://redis:6379
+    PUBLIC_URL: https://${SITE}
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  healthcheck:
+    test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+    interval: 10s
+    start_period: 30s
+  init: true
+  restart: unless-stopped
+  logging: &logs { driver: json-file, options: { max-size: 10m, max-file: '3' } }
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    ports: ['80:80', '443:443', '443:443/udp']
+    environment: { SITE: '${SITE}' }
+    volumes: ['./Caddyfile:/etc/caddy/Caddyfile:ro', 'caddy:/data']
+    restart: unless-stopped
+    logging: *logs
+  app1: { <<: *app, build: .. }
+  app2: { <<: *app }
+  postgres:
+    image: postgres:17
+    environment: { POSTGRES_USER: gully, POSTGRES_DB: gully, POSTGRES_PASSWORD: '${POSTGRES_PASSWORD}' }
+    volumes: ['postgres:/var/lib/postgresql/data']
+    healthcheck: { test: ['CMD-SHELL', 'pg_isready -U gully -h 127.0.0.1'], interval: 5s, retries: 20 }
+    restart: unless-stopped
+    logging: *logs
+  redis:
+    image: redis:7
+    healthcheck: { test: ['CMD', 'redis-cli', 'ping'], interval: 5s, retries: 20 }
+    restart: unless-stopped
+    logging: *logs
+
+volumes: { caddy: {}, postgres: {} }
