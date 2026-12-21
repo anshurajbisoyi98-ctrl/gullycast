@@ -15,6 +15,9 @@ const live = (page: Page) => expect(page.getByText(/^Live, updated/)).toBeVisibl
 test('a tap on a prediction leads through sign-up and still counts', async ({ page }) => {
   await page.goto('/match/demo');
   await live(page);
+  // Start as a new over opens, or it can begin while we are still signing up and rightly refuse the pick.
+  const next = page.locator('.predict h2');
+  await expect(next).not.toHaveText((await next.textContent())!, { timeout: 25_000 });
   await page.getByRole('button', { name: /6–10/ }).click();
   await join(page, 'Asha');
   await expect(page.getByText(/You’re in\. Locked at 6–10/)).toBeVisible();

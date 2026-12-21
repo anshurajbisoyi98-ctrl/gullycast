@@ -1,20 +1,9 @@
 import { useEffect, useState } from 'react';
-import { notation, oversText, runRate } from '../shared/scoring.ts';
+import { oversText, runRate } from '../shared/scoring.ts';
+import { Roll } from './Score.tsx';
 import type { LiveMatch } from './useMatch.ts';
 
-/** A number on tin plates. Each digit is keyed by its value, so only plates that change are flipped. */
-export function Plates({ value, pad = 0 }: { value: string | number; pad?: number }) {
-  const digits = String(value).padStart(pad, ' ').split('');
-  return (
-    <span className="plates" aria-hidden="true">
-      {digits.map((d, i) => /\d/.test(d) || d === ' '
-        ? <span className="plate" key={`${digits.length - i}${d}`}>{d}</span>
-        : <span className="slash" key={`s${digits.length - i}`}>{d}</span>)}
-    </span>
-  );
-}
-
-function Freshness({ match }: { match: LiveMatch }) {
+export function Freshness({ match }: { match: LiveMatch }) {
   const { status, lastAt } = match;
   const [now, setNow] = useState(Date.now);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
@@ -34,9 +23,9 @@ export function Board({ match, heading: Heading = 'h1' }: { match: LiveMatch; he
   if (!data || !inn) {
     return (
       <section className="board" aria-busy={status === 'loading'}>
-        {status === 'missing' ? <div className="board-note"><p className="board-team">There’s no match here.</p><a className="button on-board" href="/match/demo">Open the live match</a></div> : status === 'failed'
-          ? <div className="board-note" role="alert"><p>We can’t reach the ground. We’ll keep trying.</p><button className="on-board" onClick={() => location.reload()}>Try now</button></div>
-          : <><p className="board-team">Getting the score…</p><div className="total"><Plates value="   " /><Plates value=" " /></div><div className="board-note" role="status">{slow && <p>Still trying. If nobody has been here for a while, the server can take a minute to wake up.</p>}</div></>}
+        {status === 'missing' ? <div className="board-note"><p className="board-team">There’s no match here.</p><a className="button" href="/match/demo">Open the live match</a></div> : status === 'failed'
+          ? <div className="board-note" role="alert"><p>We can’t reach the ground. We’ll keep trying.</p><button onClick={() => location.reload()}>Try now</button></div>
+          : <><p className="board-team">Getting the score…</p><div className="total waiting" aria-hidden="true"><span /></div><div className="board-note" role="status">{slow && <p>Still trying. If nobody has been here for a while, the server can take a minute to wake up.</p>}</div></>}
       </section>
     );
   }
@@ -46,39 +35,37 @@ export function Board({ match, heading: Heading = 'h1' }: { match: LiveMatch; he
   const over = inn.overs.at(-1)!;
   const at = (name: string | null) => inn.batters.find((b) => b.name === name);
   const bowler = inn.bowlers.find((b) => b.name === over.bowler)!;
-  const event = lastBall!.wicket ? 'wicket' : lastBall!.runsBat >= 4 ? 'boundary' : '';
+  const ball = lastBall!;
+  const event = ball.wicket ? 'wicket' : ball.runsBat >= 4 ? 'boundary' : '';
+  const mood = ball.wicket ? 'wicket' : ball.runsBat === 6 ? 'six' : undefined;
+  const legal = over.balls.filter((n) => !/wd|nb/.test(n)).length;
 
   return (
-    <section className="board" aria-label="Scoreboard">
+    <section className="board" aria-label="Scoreboard" data-mood={mood}>
       <div className="board-top">
         <Heading className="board-team">{inn.battingTeam}</Heading>
         <Freshness match={match} />
       </div>
       <p className="sr">{inn.battingTeam} {inn.runs} for {inn.wickets} after {oversText(inn.legalBalls)} overs. Run rate {runRate(inn.runs, inn.legalBalls).toFixed(2)}.</p>
-      <div className="total">
-        <Plates value={inn.runs} />
-        <span className="slash big" aria-hidden="true">/</span>
-        <Plates value={inn.wickets} />
-      </div>
-      <dl className="small-plates" aria-hidden="true">
-        <div><dt>Overs</dt><dd><Plates value={oversText(inn.legalBalls)} /></dd></div>
-        <div><dt>Run rate</dt><dd><Plates value={runRate(inn.runs, inn.legalBalls).toFixed(2)} /></dd></div>
-        {inn.target && <div><dt>Target</dt><dd><Plates value={inn.target} /></dd></div>}
+      <div className={`total${inn.runs > 99 ? ' long' : ''}`}><Roll value={`${inn.runs}/${inn.wickets}`} /></div>
+      <dl className="figures" aria-hidden="true">
+        <div><dt>Overs</dt><dd><Roll value={oversText(inn.legalBalls)} /></dd></div>
+        <div><dt>Run rate</dt><dd><Roll value={runRate(inn.runs, inn.legalBalls).toFixed(2)} /></dd></div>
+        {inn.target && <div><dt>Target</dt><dd>{inn.target}</dd></div>}
       </dl>
       <p className="chase">{card.result ?? (need !== null ? `Need ${need} from ${ballsLeft} balls` : `${inn.bowlingTeam} bowling, innings ${inn.number}`)}</p>
-      <div className="middle">
-        <ul>
-          {[inn.striker, inn.nonStriker].map((n, i) => {
-            const b = at(n);
-            return <li key={i}><span>{n ?? 'New batter coming in'}{i === 0 && n && <abbr title="on strike">*</abbr>}</span>{n && <b>{b?.runs ?? 0} <small>({b?.balls ?? 0})</small></b>}</li>;
-          })}
-          <li><span>{bowler.name}</span><b>{bowler.wickets}/{bowler.runs} <small>({oversText(bowler.legalBalls)})</small></b></li>
-        </ul>
-        <ol className="this-over" aria-label={`Over ${over.over} so far`}>
-          {over.balls.map((n, i) => <li key={`${over.over}.${i}`} data-kind={kindOf(n)}>{n}</li>)}
-        </ol>
-      </div>
-      <p className={`last-ball ${event}`} key={lastBall!.seq}><b>{notation(lastBall!)}</b><span>{lastBall!.commentary}</span></p>
+      <ul className="crease">
+        {[inn.striker, inn.nonStriker].map((n, i) => {
+          const b = at(n);
+          return <li key={i} className={i === 0 && n ? 'striker' : ''}><span>{n ?? 'New batter coming in'}{i === 0 && n && <span className="sr">, on strike</span>}</span>{n && <b>{b?.runs ?? 0} <small>{b?.balls ?? 0}</small></b>}</li>;
+        })}
+        <li><span>{bowler.name}</span><b>{bowler.wickets}/{bowler.runs} <small>{oversText(bowler.legalBalls)}</small></b></li>
+      </ul>
+      <ol className="this-over" aria-label={`Over ${over.over} so far`}>
+        {over.balls.map((n, i) => <li key={`${over.over}.${i}`} data-kind={kindOf(n)}>{n}</li>)}
+        {Array.from({ length: Math.max(0, 6 - legal) }, (_, i) => <li key={`left${i}`} className="left" aria-hidden="true" />)}
+      </ol>
+      <p className={`last-ball ${event}`} key={ball.seq}><span>{ball.commentary}</span></p>
     </section>
   );
 }

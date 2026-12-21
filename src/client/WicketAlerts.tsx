@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Icon } from './icons.tsx';
 import { api, ApiError, signedIn } from './api.ts';
 
 const supported = 'serviceWorker' in navigator && 'PushManager' in window;
@@ -30,5 +31,5 @@ export function WicketAlerts({ id, needLogin }: { id: string; needLogin: (then: 
     } catch (e) { setNote(e instanceof ApiError ? e.message : 'This browser would not turn alerts on. Try again in a minute.'); }
     finally { setBusy(false); }
   };
-  return <div className="alerts"><button className="plain" aria-pressed={on} disabled={busy} onClick={() => (signedIn() ? void toggle() : needLogin(() => void toggle()))}>{busy ? 'One moment…' : on ? 'Wicket alerts are on' : 'Alert me on wickets'}</button>{note && <p className="error" role="status">{note}</p>}</div>;
+  return <div className="alerts"><button className="pill" aria-pressed={on} disabled={busy} onClick={() => (signedIn() ? void toggle() : needLogin(() => void toggle()))}><Icon name="bell" />{busy ? 'One moment…' : on ? 'Wicket alerts are on' : 'Alert me on wickets'}</button>{note && <p className="error" role="status">{note}</p>}</div>;
 }

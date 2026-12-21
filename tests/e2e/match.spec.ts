@@ -33,7 +33,7 @@ test('two whole matches: the screen always equals the server’s scorecard', asy
     const last = (await bowl(request, 1 + (step * 7) % 13)).at(-1)!;
     const card = await (await request.get('/api/matches/demo/scorecard')).json();
     const inn: Innings = card.innings.at(-1);
-    await expect(page.locator('.board .sr')).toHaveText(`${inn.battingTeam} ${inn.runs} for ${inn.wickets} after ${oversText(inn.legalBalls)} overs. Run rate ${runRate(inn.runs, inn.legalBalls).toFixed(2)}.`);
+    await expect(page.locator('.board p.sr')).toHaveText(`${inn.battingTeam} ${inn.runs} for ${inn.wickets} after ${oversText(inn.legalBalls)} overs. Run rate ${runRate(inn.runs, inn.legalBalls).toFixed(2)}.`);
     await expect(page.locator('.last-ball span')).toHaveText(last.commentary);
     const shown = await page.locator('.innings').first().locator('table').first().locator('tbody tr').evaluateAll((rows) => rows.map((r) => Array.from(r.children).slice(1).map((c) => Number(c.textContent))));
     expect(shown).toEqual(inn.batters.map((b) => [b.runs, b.balls, b.fours, b.sixes]));
@@ -97,7 +97,7 @@ test('log out, a wrong password, and log back in', async ({ page, request }) => 
   await page.getByLabel('Password').fill('cover-drive');
   await page.getByRole('dialog').getByRole('button', { name: 'Log in' }).click();
   await page.getByRole('button', { name: 'Log out Zoya' }).click();
-  await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
+  await expect(page.getByRole('banner').getByRole('button', { name: 'Log in' })).toBeVisible();
 });
 
 test('the worst names and messages do not break a small phone', async ({ browser, request }) => {

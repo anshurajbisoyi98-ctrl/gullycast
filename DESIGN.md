@@ -1,25 +1,56 @@
 # Design
 
-**One idea: the scorer's table.** At a maidan match there are two objects that tell you the truth: the painted tin scoreboard with number plates hung on hooks, and the scorer's ruled book. The board is the hero. Everything else is a page from the book.
+## The idea
 
-| Token | Value | Used for |
-|---|---|---|
-| Board | `#0F4C3A` | The painted board, and only the board and primary actions |
-| Plate | `#FFFFFF` | Number plates and pages |
-| Page | `#E4ECF7` | The blue-tinted ground the pages sit on |
-| Ink | `#14234F` | All text: ballpoint blue-black |
-| Rule | `#B4C5E4` | Ruled lines in the book |
-| Leather | `#B0202A` | Wickets, errors, the margin line. Nothing decorative |
-| Marigold | `#F4B321` | Fours, sixes and the leader. Never text on white |
+One real object, shown like a product: the match ball. Everything around it is quiet, so the only loud things on any page are the ball and the score.
 
-**Type.** Khand (Indian Type Foundry) for numbers and headings: condensed, built like sign-painting. Mukta (Ek Type) for reading. Both draw Devanagari, so Hindi chat looks as intended.
+The front page asks what every fan asks, "What's the score?", and answers it with the live number. The ball beside it turns each time a ball is bowled: a push for a single, a rip for a six. You can catch it and flick it.
 
-**Scale.** 14, 16, 20, 28, 40, and the score at 88 to 168 px.
+The match page is a tool, so the ball stays off it. The score is the biggest thing there, and it changes the colour of the board when it matters.
 
-**Shape.** Plates have a 3 px radius and a hook hole. Pages are square with a red margin line. No shadows except the plate's own thickness.
+## Colour
 
-**Motion.** A plate flips when its number changes, because that is how the real one changes. A new ball drops into its cell. Nothing else moves by itself. With reduced motion, numbers simply change.
+| Name | Light | Dark | Used for |
+|---|---|---|---|
+| Ground | `#fff` | `#0b0d0e` | The page |
+| Tint | `#f2f4f5` | `#16191b` | The board, inputs, chat bubbles |
+| Ink | `#14181b` | `#f3f5f6` | Text and main buttons |
+| Soft | `#59626a` | `#a2abb1` | Second-rank text |
+| Cherry | `#a8121f` | same | A wicket |
+| Grass | `#0b6f3d` | same | A four or a six |
 
-**Voice.** What a friend at the ground would say. Sentence case. Errors say what to do next.
+Cherry and grass always mean something that happened in the match. Buttons are ink, never a colour. A wicket turns the whole board cherry, a six turns it grass, and the next ball turns it back.
 
-**Accessibility.** The board has a spoken equivalent. A polite live region announces wickets and the end of each over, not every ball. Everything works from the keyboard. Colour is never the only signal: a wicket is a W, a six is a 6.
+The page follows the device's light or dark setting. A section marked `.night` or `.grass` is always dark, and everything inside it follows.
+
+## Type
+
+One family, Anek Latin, drawn by Ek Type in Mumbai. We host it ourselves as one variable file. Big type is heavy and tight, body type is regular with no extra spacing. Digits all have the same width, and the score narrows when it reaches three figures so it never wraps. Hindi, Tamil and other scripts use the device's own fonts.
+
+## Shape
+
+Round things are balls or buttons. The board has a 28 px corner, cards inside it are smaller. Columns are separated by space, rows by a single thin line. The only shadow is the one under the ball.
+
+## Motion
+
+Each movement shows something that changed:
+
+- Digits roll to their new value.
+- The ball turns when a ball is bowled, slows down by itself, and stops drawing when it is still or off screen.
+- A new ball in the feed pushes the others down.
+- The tab marker slides to where you tapped.
+- The sign-in sheet comes up from the bottom, follows your finger, and can be thrown away.
+
+Nothing fades in on scroll. Nothing blocks a tap while it moves. With reduced motion on, things change without moving and the ball stays still.
+
+## Rules that keep it working
+
+- Text meets 4.5:1 contrast in both themes. Colour is never the only sign: a wicket also says W, a four also says 4.
+- Touch targets are at least 44 px.
+- A phone shows one panel at a time behind five tabs. From 960 px the score sits beside the panels, and from 1200 px Ask, chat and leaders are always open.
+- If the browser has no WebGL, a picture of the ball stands in.
+- Long names, long words and other scripts wrap. They never push the page sideways.
+
+## Where it lives
+
+`styles.css` has every colour and size. `ball.glsl.ts` draws the ball, `Ball.tsx` moves it, `Score.tsx` rolls the digits, `OverChart.tsx` is the chart.

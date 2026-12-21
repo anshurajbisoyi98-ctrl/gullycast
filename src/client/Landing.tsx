@@ -1,7 +1,10 @@
 import { type FormEvent, useState } from 'react';
-import { BUCKETS, notation } from '../shared/scoring.ts';
+import { BUCKETS, notation, oversText } from '../shared/scoring.ts';
 import { api, ApiError } from './api.ts';
-import { Board, kindOf } from './Board.tsx';
+import { Ball } from './Ball.tsx';
+import { Freshness, kindOf } from './Board.tsx';
+import { OverChart } from './OverChart.tsx';
+import { Roll } from './Score.tsx';
 import { type LiveMatch, useMatch } from './useMatch.ts';
 
 /** Drops the visitor's real socket and lets them watch the replay fill the gap. */
@@ -18,7 +21,7 @@ function CutTheLine({ match }: { match: LiveMatch }) {
     else { setCutAt(seq); setHealed(null); match.pause(); }
   };
   return (
-    <section className="cut">
+    <section className="cut night">
       <div>
         <h2>Lose the network. Keep the match.</h2>
         <p>Every ball has a number. When you come back, your phone says the last one it saw and gets the rest, in order, before anything new. Try it on this page. It is the real connection.</p>
@@ -63,43 +66,63 @@ function Leagues() {
   );
 }
 
+/** How hard the ball turns: a push for a single, a rip for a six. */
+const powerOf = (b: LiveMatch['lastBall']) => (!b ? 0 : b.wicket ? 13 : b.runsBat >= 4 ? 6 + b.runsBat : 2.6 + b.runs);
+
 export function Landing() {
   const match = useMatch('demo');
-  const top = match.card.innings.flatMap((i) => i.batters).sort((a, b) => b.runs - a.runs)[0];
+  const { card, lastBall } = match;
+  const inn = card.innings.at(-1);
+  const top = card.innings.flatMap((i) => i.batters).sort((a, b) => b.runs - a.runs)[0];
+  const seq = lastBall?.seq ?? 0, power = powerOf(lastBall);
   return (
     <div className="landing">
       <header className="bar"><a href="/" className="brand">Gullycast</a><a href="#leagues">For leagues</a></header>
       <main>
         <section className="hero">
+          <div className="stage"><Ball delivery={seq} power={power} /></div>
           <div className="pitch">
             <h1>What’s the score?</h1>
-            <p>Every ball the moment it’s bowled, the ones you missed when your network dropped, and straight answers that are counted, never guessed.</p>
-            <a className="button" href="/match/demo">Open the live match</a>
+            <div className="answer-now">
+              {inn ? <>
+                <p className="sr">{inn.battingTeam} {inn.runs} for {inn.wickets} after {oversText(inn.legalBalls)} overs.</p>
+                <p className={`now${inn.runs > 99 ? ' long' : ''}`}><Roll value={`${inn.runs}/${inn.wickets}`} /></p>
+                <p className="who" aria-hidden="true">{inn.battingTeam}, {oversText(inn.legalBalls)} overs</p>
+              </> : <p className="now" aria-hidden="true"><span className="blank" /></p>}
+              <Freshness match={match} />
+            </div>
+            <a className="button big" href="/match/demo">Open the live match</a>
           </div>
-          <Board match={match} heading="h2" />
         </section>
 
         <CutTheLine match={match} />
 
         <section className="answers">
           <h2>Ask it like you’d ask a friend. It checks the book first.</h2>
-          <div className="book">
-            <div className="answer"><p className="q">Who’s the top scorer?</p><p>{top?.runs ? `${top.name}, with ${top.runs} off ${top.balls}.` : 'Nobody is off the mark yet.'}</p><small>Counted from this match, right now</small></div>
-            <div className="answer refused"><p className="q">Who’s going to win?</p><p>I can only answer from this match’s ball-by-ball data, and it does not cover that.</p><small>It won’t make something up</small></div>
+          <div className="exchange">
+            <div><p className="q">Who’s the top scorer?</p><p className="a">{top?.runs ? `${top.name}, with ${top.runs} off ${top.balls}.` : 'Nobody is off the mark yet.'}</p><p className="hint">Counted from this match, right now.</p></div>
+            <div><p className="q">Who’s going to win?</p><p className="a">I can’t tell you that. It isn’t in the match data.</p><p className="hint">It won’t make something up.</p></div>
           </div>
         </section>
 
-        <section className="call">
+        <section className="call grass">
           <div>
             <h2>Call the next over.</h2>
             <p>Pick a box before the first ball. Get it right for 10 points, or 3 if you’re one box out. It’s for pride: no money in, no prizes out.</p>
           </div>
-          <ul className="boxes" aria-label="Boxes you can pick">{BUCKETS.map((b) => <li key={b}><b>{b.replace('-', '–')}</b> runs</li>)}</ul>
+          <div>
+            {inn && <OverChart inn={inn} calling={match.open?.innings === inn.number ? match.open.over : undefined} />}
+            <ul className="boxes" aria-label="Boxes you can pick">{BUCKETS.map((b) => <li key={b}><b>{b.replace('-', '–')}</b> runs</li>)}</ul>
+          </div>
         </section>
 
         <Leagues />
 
-        <section className="close"><h2>There’s a match on right now.</h2><a className="button" href="/match/demo">Open the live match</a></section>
+        <section className="close night">
+          <h2>There’s a match on right now.</h2>
+          <a className="button big" href="/match/demo">Open the live match</a>
+          <div className="horizon"><Ball delivery={seq} power={power * 0.5} /></div>
+        </section>
       </main>
       <footer><p>The demo match is simulated. Its teams and players are invented.</p><p>No ads. Predictions are free and have no prizes.</p></footer>
     </div>

@@ -1,8 +1,10 @@
-import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BUCKETS, notation, oversText, runRate } from '../shared/scoring.ts';
 import type { Bucket, ChatMessage, Innings } from '../shared/types.ts';
 import { api, ApiError, signedIn, useSession } from './api.ts';
 import { kindOf } from './Board.tsx';
+import { Icon } from './icons.tsx';
+import { OverChart } from './OverChart.tsx';
 import type { LiveMatch } from './useMatch.ts';
 import { hush, readyVoice, type Say, say } from './voice.ts';
 
@@ -39,10 +41,12 @@ export function Predict({ match, id, needLogin }: { match: LiveMatch; id: string
     catch (e) { setError(errorText(e)); }
     setBusy(false);
   };
-  const newInnings = open.innings !== card.innings.at(-1)?.number || open.cycle !== card.cycle;
+  const now = card.innings.at(-1);
+  const newInnings = open.innings !== now?.number || open.cycle !== card.cycle;
 
   return (
     <Page title={`Call over ${open.over}${newInnings ? (open.innings === 2 ? ' of the chase' : ' of the next match') : ''}`} className="predict">
+      {now && <OverChart inn={now} calling={newInnings ? undefined : open.over} picked={picked?.bucket} />}
       <div className="buckets" role="group" aria-label={`Runs in over ${open.over}`}>
         {BUCKETS.map((b) => (
           <button key={b} disabled={busy || !!picked || match.status !== 'live'} aria-pressed={picked?.bucket === b} onClick={() => void pick(b)}>
@@ -84,6 +88,18 @@ export function Feed({ match }: { match: LiveMatch }) {
   const balls = match.data?.balls ?? [];
   const recent = balls.slice(-show).reverse();
   const summary = match.data?.summary;
+  const list = useRef<HTMLOListElement>(null);
+  const newest = recent[0]?.seq;
+  const before = useRef(newest);
+  // The rows below make room for the new ball instead of jumping.
+  useLayoutEffect(() => {
+    const first = list.current?.firstElementChild;
+    if (first && newest === (before.current ?? 0) + 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      list.current!.animate([{ transform: `translateY(${-first.getBoundingClientRect().height}px)` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.9,.25,1)' });
+      first.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' });
+    }
+    before.current = newest;
+  }, [newest]);
   return (
     <Page title="Ball by ball">
       {summary && (
@@ -93,7 +109,7 @@ export function Feed({ match }: { match: LiveMatch }) {
         </div>
       )}
       {recent.length === 0 && <p className="empty">The players are walking out. The first ball is seconds away.</p>}
-      <ol className="feed">
+      <div className="feed-window"><ol className="feed" ref={list}>
         {recent.map((b) => (
           <li key={b.seq} data-kind={kindOf(notation(b))}>
             <span className="where">{b.over - 1}.{b.ball}</span>
@@ -101,7 +117,7 @@ export function Feed({ match }: { match: LiveMatch }) {
             <p><span>{b.bowler} to {b.batter}{b.freeHit && ', free hit'}</span>{b.commentary}</p>
           </li>
         ))}
-      </ol>
+      </ol></div>
       {balls.length > show && <button className="plain" onClick={() => setShow(show + 48)}>Show earlier balls</button>}
     </Page>
   );
@@ -164,7 +180,7 @@ export function Chat({ match, id, needLogin }: { match: LiveMatch; id: string; n
       <form onSubmit={(e) => { e.preventDefault(); send(); }}>
         <label className="sr" htmlFor="chat">Message</label>
         <input id="chat" value={text} maxLength={280} autoComplete="off" placeholder="Say something" enterKeyHint="send" aria-invalid={!!error} aria-describedby="chat-error" onChange={(e) => setText(e.target.value)} />
-        <button>Send</button>
+        <button className="round" aria-label="Send"><Icon name="up" /></button>
       </form>
       <p id="chat-error" className="error" role="status">{error}</p>
     </Page>
@@ -216,8 +232,8 @@ export function Ask({ id, needLogin }: { id: string; needLogin: NeedLogin }) {
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); void ask(question); }}>
         <label className="sr" htmlFor="ask">Your question</label>
         <input id="ask" value={question} maxLength={300} autoComplete="off" placeholder={listening ? 'Listening…' : 'Who is the top scorer?'} enterKeyHint="go" onChange={(e) => setQuestion(e.target.value)} />
-        {Recognition && <button type="button" className="plain" disabled={listening || busy} onClick={speaking ? hush : listen}>{listening ? 'Listening' : speaking ? 'Stop' : 'Speak'}</button>}
-        <button disabled={busy}>{busy ? 'Checking' : 'Ask'}</button>
+        {Recognition && <button type="button" className="round quiet" data-on={listening || speaking || undefined} disabled={listening || busy} aria-label={listening ? 'Listening' : speaking ? 'Stop' : 'Speak'} onClick={speaking ? hush : listen}><Icon name={speaking ? 'stop' : 'mic'} /></button>}
+        <button className="round" disabled={busy} aria-label={busy ? 'Checking' : 'Ask'}><Icon name="up" /></button>
       </form>
       <p className="error" role="status">{error}</p>
       <div aria-live="polite">
