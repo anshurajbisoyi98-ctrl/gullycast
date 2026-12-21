@@ -29,6 +29,8 @@ export function useMatch(id: string, seated = true) {
   const current = useRef<WebSocket | null>(null);
   const cheerers = useRef(new Set<(counts: number[]) => void>());
   const [data, setData] = useState<Snapshot | null>(null);
+  const [justBowled, setJustBowled] = useState<Ball | null>(null);
+  const replayedTo = useRef(Infinity);
   const [status, setStatus] = useState<Status>('loading');
   const [lastAt, setLastAt] = useState(0);
   const last = useRef(0);
@@ -98,6 +100,7 @@ export function useMatch(id: string, seated = true) {
         if (e.type === 'hello') {
           if (e.lastSeq < last.current) { loaded = false; socket.close(); return; } // the server started afresh
           attempt = 0;
+          replayedTo.current = e.lastSeq; // anything up to here is old news
           setStatus('live');
         } else if (e.type === 'crowd') setCrowd(e);
         else if (e.type === 'seat') sitDown(e);
@@ -108,6 +111,7 @@ export function useMatch(id: string, seated = true) {
           if (ball.seq <= last.current) return;
           if (ball.seq !== last.current + 1) return socket.close(); // a gap: come back and ask for it
           last.current = ball.seq;
+          if (ball.seq > replayedTo.current) setJustBowled(ball);
           setLastAt(Date.now());
           setData((d) => d && { ...d, balls: d.balls.length && d.balls.at(-1)!.cycle === ball.cycle ? [...d.balls, ball] : [ball] });
         } else setData((d) => d && merge(d, e));
@@ -162,7 +166,7 @@ export function useMatch(id: string, seated = true) {
   const move = (to: number) => tell(`room ${to}`);
   const cheer = (i: number) => tell(`cheer ${i}`);
   const onCheer = useCallback((f: (counts: number[]) => void) => { cheerers.current.add(f); return () => { cheerers.current.delete(f); }; }, []);
-  return { seat, move, crowd, side, support, cheer, onCheer, data, card, open, lastBall, lastAt, status, addChat, pause: () => control.current.pause(), resume: () => control.current.resume() };
+  return { justBowled, seat, move, crowd, side, support, cheer, onCheer, data, card, open, lastBall, lastAt, status, addChat, pause: () => control.current.pause(), resume: () => control.current.resume() };
 }
 export type LiveMatch = ReturnType<typeof useMatch>;
 

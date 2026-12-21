@@ -4,16 +4,18 @@ import { useEffect, useRef, useState } from 'react';
 import { oversText } from '../shared/scoring.ts';
 import { setSession, useSession } from './api.ts';
 import { Board } from './Board.tsx';
+import { Celebrate, SoundSwitch } from './Celebrate.tsx';
 import { Cheers, Sides, Watching } from './Crowd.tsx';
 import { Graphs, WinChance } from './Graphs.tsx';
 import { Login } from './Login.tsx';
 import { Ask, Card, Chat, Feed, Leaders, Predict } from './panels.tsx';
 import { Roll } from './Score.tsx';
+import { Form, Middle, useHistory } from './Stats.tsx';
 import { type LiveMatch, useMatch } from './useMatch.ts';
 import { WicketAlerts } from './WicketAlerts.tsx';
 
 const features = () => import('./motion.ts').then((x) => x.default);
-const TABS = ['Balls', 'Chat', 'Graphs', 'Ask', 'Scorecard', 'Leaders'] as const;
+const TABS = ['Balls', 'Chat', 'Graphs', 'Ask', 'Scorecard', 'Form', 'Leaders'] as const;
 
 /** Speaks wickets and the end of each over. Every ball would be noise. */
 function Announcer({ match }: { match: LiveMatch }) {
@@ -36,6 +38,7 @@ function Announcer({ match }: { match: LiveMatch }) {
 
 export function Match({ id }: { id: string }) {
   const match = useMatch(id);
+  const record = useHistory(id, match.lastBall?.cycle);
   const session = useSession();
   const [tab, setTab] = useState<(typeof TABS)[number]>('Balls');
   const [login, setLogin] = useState<{ then: () => void; key: number } | null>(null);
@@ -72,8 +75,10 @@ export function Match({ id }: { id: string }) {
         <div className="call-over">
           <Predict match={match} id={id} needLogin={needLogin} />
           <WicketAlerts id={id} needLogin={needLogin} />
+          <SoundSwitch />
         </div>
         <div className="middle">
+          <Middle match={match} past={record} />
           <div ref={top} className="top" />
           <m.nav layoutRoot layoutScroll className="tabs" aria-label="Match sections" ref={tabs}>
             {TABS.map((t) => <button key={t} aria-current={tab === t ? 'true' : undefined} data-tab={t} onClick={() => show(t)}>{tab === t && <m.span layoutId="tab" layoutDependency={tab} className="thumb" transition={{ type: 'spring', bounce: 0, visualDuration: 0.28 }} />}<span>{t}</span></button>)}
@@ -82,6 +87,7 @@ export function Match({ id }: { id: string }) {
           <div data-panel="Graphs"><Graphs match={match} /></div>
           <div data-panel="Balls"><Feed match={match} /></div>
           <div data-panel="Scorecard"><Card match={match} /></div>
+          <div data-panel="Form"><Form match={match} past={record} /></div>
           <div data-panel="Leaders"><Leaders match={match} /></div>
         </div>
         <div data-panel="Ask"><Ask id={id} needLogin={needLogin} /></div>
@@ -91,6 +97,7 @@ export function Match({ id }: { id: string }) {
         </div>
       </main>
       <Announcer match={match} />
+      <Celebrate match={match} />
       {login && <Login key={login.key} then={login.then} onClose={() => setLogin(null)} />}
     </MotionConfig></LazyMotion>
   );

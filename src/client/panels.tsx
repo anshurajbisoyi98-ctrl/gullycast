@@ -1,9 +1,12 @@
-import { type FormEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BUCKETS, notation, oversText, runRate } from '../shared/scoring.ts';
-import type { Bucket, ChatMessage, Innings } from '../shared/types.ts';
+import { dotPercent, fielding, milestones, overRuns, strikeRate } from '../shared/stats.ts';
+import type { Ball, Bucket, ChatMessage, Innings } from '../shared/types.ts';
 import { api, ApiError, signedIn, useSession } from './api.ts';
 import { kindOf } from './Board.tsx';
 import { RoomPicker } from './Rooms.tsx';
+import { ShareButton } from './ShareButton.tsx';
+import { momentCard, SIDE } from './share.ts';
 import { roomName } from '../shared/rooms.ts';
 import { Icon } from './icons.tsx';
 import type { LiveMatch } from './useMatch.ts';
@@ -90,9 +93,14 @@ export function Leaders({ match }: { match: LiveMatch }) {
   );
 }
 
+const FILTERS = ['All', 'Wickets', 'Boundaries', 'Milestones', 'Overs'] as const;
+
 export function Feed({ match }: { match: LiveMatch }) {
   const [show, setShow] = useState(24);
-  const balls = match.data?.balls ?? [];
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]>('All');
+  const every = match.data?.balls;
+  const marks = useMemo(() => milestones(every ?? []), [every]);
+  const balls = (every ?? []).filter((b) => filter === 'Wickets' ? b.wicket : filter === 'Boundaries' ? b.runsBat === 4 || b.runsBat === 6 : filter === 'Milestones' ? marks.has(b.seq) : true);
   const recent = balls.slice(-show).reverse();
   const summary = match.data?.summary;
   const list = useRef<HTMLOListElement>(null);
@@ -101,32 +109,49 @@ export function Feed({ match }: { match: LiveMatch }) {
   // The rows below make room for the new ball instead of jumping.
   useLayoutEffect(() => {
     const first = list.current?.firstElementChild;
-    if (first && newest === (before.current ?? 0) + 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (first && filter === 'All' && newest === (before.current ?? 0) + 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       list.current!.animate([{ transform: `translateY(${-first.getBoundingClientRect().height}px)` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.9,.25,1)' });
       first.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' });
     }
     before.current = newest;
   }, [newest]);
+  const share = (b: Ball) => {
+    const mark = marks.get(b.seq), side = SIDE[b.battingTeam === match.data!.match.teamA ? 'a' : 'b'];
+    return momentCard({ headline: b.wicket ? `${b.wicket.player} is out` : mark!, detail: b.commentary, score: `${b.score.runs}/${b.score.wickets}`, team: `${b.battingTeam}, ${b.score.overs} overs`, ground: b.wicket ? '#a8121f' : side.deep });
+  };
   return (
     <Page title="Ball by ball">
-      {summary && (
+      <div className="pick" role="group" aria-label="Show">{FILTERS.map((f) => <button key={f} className="pill" aria-pressed={filter === f} onClick={() => { setFilter(f); setShow(24); }}>{f}</button>)}</div>
+      {summary && filter === 'All' && (
         <div className="summary">
           <h3>{summary.innings === 1 ? 'First innings' : 'Last match'}: {summary.headline}</h3>
           <ul>{summary.highlights.map((h) => <li key={h}>{h}</li>)}</ul>
         </div>
       )}
-      {recent.length === 0 && <p className="empty">The players are walking out. The first ball is seconds away.</p>}
-      <div className="feed-window"><ol className="feed" ref={list}>
+      {recent.length === 0 && <p className="empty">{filter === 'All' || filter === 'Overs' ? 'The players are walking out. The first ball is seconds away.' : `No ${filter.toLowerCase()} yet in this match.`}</p>}
+      {filter === 'Overs' ? match.card.innings.toReversed().map((inn) => <OverRows key={inn.number} inn={inn} />) : <div className="feed-window"><ol className="feed" ref={list}>
         {recent.map((b) => (
           <li key={b.seq} data-kind={kindOf(notation(b))}>
             <span className="where">{b.over - 1}.{b.ball}</span>
             <b className="mark">{notation(b)}</b>
-            <p><span>{b.bowler} to {b.batter}{b.freeHit && ', free hit'}</span>{b.commentary}</p>
+            <p><span>{b.bowler} to {b.batter}{b.freeHit && ', free hit'}</span>{marks.has(b.seq) && <strong>{marks.get(b.seq)}.</strong>}{b.commentary}</p>
+            {(b.wicket || marks.has(b.seq)) && <ShareButton label={`Share: ${b.wicket ? `${b.wicket.player} is out` : marks.get(b.seq)}`} name={`gullycast-${b.seq}`} draw={() => share(b)} small />}
           </li>
         ))}
-      </ol></div>
-      {balls.length > show && <button className="plain" onClick={() => setShow(show + 48)}>Show earlier balls</button>}
+      </ol></div>}
+      {filter !== 'Overs' && balls.length > show && <button className="plain" onClick={() => setShow(show + 48)}>Show earlier balls</button>}
     </Page>
+  );
+}
+
+function OverRows({ inn }: { inn: Innings }) {
+  return (
+    <div className="over-rows">
+      <h3>{inn.battingTeam}</h3>
+      <ol>{inn.overs.toReversed().map((o) => (
+        <li key={o.over}><p><b>Over {o.over}</b><small>{o.bowler}</small></p><ul className="this-over" aria-label={`Balls in over ${o.over}`}>{o.balls.map((n, i) => <li key={i} data-kind={kindOf(n)}>{n}</li>)}</ul><p className="sum">{overRuns(o)}</p></li>
+      ))}</ol>
+    </div>
   );
 }
 
@@ -134,25 +159,31 @@ export function Card({ match }: { match: LiveMatch }) {
   return (
     <Page title="Scorecard">
       {match.card.innings.length === 0 && <p className="empty">The scorecard starts with the first ball.</p>}
-      {match.card.innings.toReversed().map((inn) => <InningsCard key={inn.number} inn={inn} />)}
+      {match.card.innings.toReversed().map((inn) => <InningsCard key={inn.number} inn={inn} balls={match.data!.balls.filter((b) => b.innings === inn.number)} />)}
     </Page>
   );
 }
 
-function InningsCard({ inn }: { inn: Innings }) {
+function InningsCard({ inn, balls }: { inn: Innings; balls: Ball[] }) {
+  const caught = fielding(balls);
   const extras = Object.values(inn.extras).reduce((a, b) => a + b, 0);
   return (
     <div className="innings">
       <h3>{inn.battingTeam} <b>{inn.runs}/{inn.wickets}</b> <small>({oversText(inn.legalBalls)} overs)</small></h3>
       <table>
-        <thead><tr><th scope="col">Batter</th><th scope="col"><abbr title="Runs">R</abbr></th><th scope="col"><abbr title="Balls">B</abbr></th><th scope="col">4s</th><th scope="col">6s</th></tr></thead>
-        <tbody>{inn.batters.map((b) => <tr key={b.name}><th scope="row">{b.name}<small>{b.out ?? 'not out'}</small></th><td><b>{b.runs}</b></td><td>{b.balls}</td><td>{b.fours}</td><td>{b.sixes}</td></tr>)}</tbody>
+        <thead><tr><th scope="col">Batter</th><th scope="col"><abbr title="Runs">R</abbr></th><th scope="col"><abbr title="Balls">B</abbr></th><th scope="col">4s</th><th scope="col">6s</th><th scope="col"><abbr title="Strike rate">SR</abbr></th></tr></thead>
+        <tbody>{inn.batters.map((b) => <tr key={b.name}><th scope="row">{b.name}<small>{b.out ?? 'not out'}</small></th><td><b>{b.runs}</b></td><td>{b.balls}</td><td>{b.fours}</td><td>{b.sixes}</td><td>{strikeRate(b.runs, b.balls).toFixed(1)}</td></tr>)}</tbody>
       </table>
       <p className="hint">Extras {extras}: {inn.extras.wide} wide, {inn.extras.noball} no-ball, {inn.extras.bye} bye, {inn.extras.legbye} leg-bye</p>
+      {inn.fallOfWickets.length > 0 && <><h4>Fall of wickets</h4><ol className="fall">{inn.fallOfWickets.map((f) => <li key={f.wickets}><b>{f.wickets}-{f.runs}</b> <small>{f.player}, {f.overs} ov</small></li>)}</ol></>}
       <table>
-        <thead><tr><th scope="col">Bowler</th><th scope="col"><abbr title="Overs">O</abbr></th><th scope="col"><abbr title="Runs">R</abbr></th><th scope="col"><abbr title="Wickets">W</abbr></th><th scope="col"><abbr title="Economy">Econ</abbr></th></tr></thead>
-        <tbody>{inn.bowlers.map((b) => <tr key={b.name}><th scope="row">{b.name}</th><td>{oversText(b.legalBalls)}</td><td>{b.runs}</td><td><b>{b.wickets}</b></td><td>{runRate(b.runs, b.legalBalls).toFixed(1)}</td></tr>)}</tbody>
+        <thead><tr><th scope="col">Bowler</th><th scope="col"><abbr title="Overs">O</abbr></th><th scope="col"><abbr title="Maidens">M</abbr></th><th scope="col"><abbr title="Runs">R</abbr></th><th scope="col"><abbr title="Wickets">W</abbr></th><th scope="col"><abbr title="Economy">Econ</abbr></th><th scope="col"><abbr title="Dot balls">Dots</abbr></th></tr></thead>
+        <tbody>{inn.bowlers.map((b) => <tr key={b.name}><th scope="row">{b.name}</th><td>{oversText(b.legalBalls)}</td><td>{b.maidens}</td><td>{b.runs}</td><td><b>{b.wickets}</b></td><td>{runRate(b.runs, b.legalBalls).toFixed(1)}</td><td>{dotPercent(balls, b.name)}%</td></tr>)}</tbody>
       </table>
+      {caught.length > 0 && <table>
+        <thead><tr><th scope="col">Fielder</th><th scope="col">Catches</th><th scope="col">Run-outs</th><th scope="col">Stumpings</th></tr></thead>
+        <tbody>{caught.map((f) => <tr key={f.name}><th scope="row">{f.name}</th><td>{f.catches}</td><td>{f.runOuts}</td><td>{f.stumpings}</td></tr>)}</tbody>
+      </table>}
     </div>
   );
 }

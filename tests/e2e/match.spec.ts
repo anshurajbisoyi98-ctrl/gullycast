@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { type APIRequestContext, type Browser, expect, type Page, test } from '@playwright/test';
-import { oversText, runRate } from '../../src/shared/scoring.ts';
+import { notation, oversText, runRate } from '../../src/shared/scoring.ts';
+import { strikeRate } from '../../src/shared/stats.ts';
 import type { Ball, Innings } from '../../src/shared/types.ts';
 import { ADMIN } from '../helpers.ts';
 
@@ -37,7 +38,7 @@ test('two whole matches: the screen always equals the server’s scorecard', asy
     await expect(page.locator('.board p.sr')).toHaveText(`${inn.battingTeam} ${inn.runs} for ${inn.wickets} after ${oversText(inn.legalBalls)} overs. Run rate ${runRate(inn.runs, inn.legalBalls).toFixed(2)}.`);
     await expect(page.locator('.last-ball span')).toHaveText(last.commentary);
     const shown = await page.locator('.innings').first().locator('table').first().locator('tbody tr').evaluateAll((rows) => rows.map((r) => Array.from(r.children).slice(1).map((c) => Number(c.textContent))));
-    expect(shown).toEqual(inn.batters.map((b) => [b.runs, b.balls, b.fours, b.sixes]));
+    expect(shown).toEqual(inn.batters.map((b) => [b.runs, b.balls, b.fours, b.sixes, strikeRate(b.runs, b.balls)]));
     if (inn.target && !inn.complete) await expect(page.locator('.chase')).toHaveText(`Need ${inn.target - inn.runs} from ${120 - inn.legalBalls} balls`);
     if (card.result) await expect(page.locator('.chase')).toHaveText(card.result);
     seen.add(`${card.cycle}.${inn.number}`);
@@ -117,6 +118,61 @@ test('the graphs show the match as it stands', async ({ page, request }) => {
   await expect(page.locator('.tooltip')).toContainText(/After \d+\.\d overs/);
 });
 
+test('filters, over rows, where the runs came from and form all match the balls', async ({ page, request }) => {
+  let last = (await bowl(request)).at(-1)!;
+  while (!(last.innings === 2 && last.over > 5 && last.over < 15)) [last] = await bowl(request);
+  await page.goto('/match/demo');
+  await tab(page, 'Balls');
+  const { balls } = await (await request.get('/api/matches/demo')).json() as { balls: Ball[] };
+  const feed = page.locator('.feed > li');
+  await page.getByRole('button', { name: 'Wickets', exact: true }).click();
+  await expect(feed).toHaveCount(Math.min(24, balls.filter((b) => b.wicket).length));
+  await page.getByRole('button', { name: 'Boundaries', exact: true }).click();
+  await expect(feed).toHaveCount(Math.min(24, balls.filter((b) => b.runsBat === 4 || b.runsBat === 6).length));
+  await page.getByRole('button', { name: 'Overs', exact: true }).click();
+  const first = balls.filter((b) => b.innings === 1 && b.over === 1);
+  await expect(page.getByLabel('Balls in over 1', { exact: true }).last().locator('li')).toHaveText(first.map(notation));
+  await tab(page, 'Graphs');
+  const runs = await page.locator('.shots td b').allTextContents();
+  expect(runs.reduce((t, r) => t + Number(r), 0)).toBe(last.score.runs);
+  await tab(page, 'Form');
+  const past = await (await request.get('/api/matches/demo/history')).json() as { recent: { result: string }[] };
+  expect(past.recent.length).toBeGreaterThan(0);
+  await expect(page.locator('.meetings b')).toHaveText(past.recent.map((r) => r.result));
+});
+
+test('a wicket and the worm can be shared as a picture', async ({ page, request }) => {
+  let last = (await bowl(request)).at(-1)!;
+  while (!last.wicket) [last] = await bowl(request);
+  // The test phone has a real share sheet, which would wait for somebody to close it.
+  await page.addInitScript(() => { Navigator.prototype.canShare = () => sessionStorage.getItem('sheet') === 'yes'; Navigator.prototype.share = async (d) => { document.title = `shared ${d!.files![0].name} ${d!.files![0].size > 20_000}`; }; });
+  await page.goto('/match/demo');
+  for (const [where, button] of [['Balls', page.getByRole('button', { name: `Share: ${last.wicket.player} is out` }).first()], ['Graphs', page.getByRole('button', { name: 'Share this graph' })]] as const) {
+    await tab(page, where);
+    const [file] = await Promise.all([page.waitForEvent('download'), button.click()]);
+    expect(file.suggestedFilename()).toMatch(/^gullycast-.+\.png$/);
+    await file.saveAs(`.local/share-${where}.png`);
+  }
+  await page.evaluate(() => sessionStorage.setItem('sheet', 'yes'));
+  await page.getByRole('button', { name: 'Share this graph' }).click();
+  await expect(page).toHaveTitle('shared gullycast-worm.png true');
+});
+
+test('a boundary bursts over the screen once, and never for a ball already bowled', async ({ browser, request }) => {
+  const page = await (await browser.newContext({ reducedMotion: 'no-preference' })).newPage();
+  let last = (await bowl(request)).at(-1)!;
+  const boundary = () => !last.wicket && (last.runsBat === 4 || last.runsBat === 6);
+  while (!boundary()) [last] = await bowl(request);
+  await page.goto('/match/demo');
+  await expect(page.locator('.last-ball span')).toHaveText(last.commentary);
+  await expect(page.locator('.board')).toContainText('Live');
+  await page.waitForTimeout(500);
+  await expect(page.locator('.burst')).toHaveCount(0);
+  do [last] = await bowl(request); while (!boundary());
+  await expect(page.locator('.burst b')).toHaveText(last.runsBat === 6 ? 'Six!' : 'Four!');
+  await expect(page.locator('.burst')).toHaveCount(0, { timeout: 2000 });
+});
+
 test('wickets are announced to screen readers, and the innings summary appears', async ({ page, request }) => {
   await page.goto('/match/demo');
   await bowl(request);
@@ -157,7 +213,7 @@ test('the worst names and messages do not break a small phone', async ({ browser
   await expect(a.getByRole('button', { name: /6–10/ })).toBeEnabled();
   await a.getByRole('button', { name: /6–10/ }).click();
   await expect(a.getByText(/You’re in/)).toBeVisible();
-  for (const t of ['Chat', 'Graphs', 'Leaders', 'Scorecard', 'Balls', 'Ask']) {
+  for (const t of ['Chat', 'Graphs', 'Leaders', 'Scorecard', 'Form', 'Balls', 'Ask']) {
     await tab(a, t);
     expect(await a.evaluate(() => document.documentElement.scrollWidth - innerWidth), t).toBeLessThanOrEqual(0);
     await a.screenshot({ path: `.local/worst-${t}.png` });

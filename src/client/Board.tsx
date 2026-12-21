@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { oversText, runRate } from '../shared/scoring.ts';
+import { neededRate, onHatTrick, strikeRate } from '../shared/stats.ts';
 import { Roll } from './Score.tsx';
 import type { LiveMatch } from './useMatch.ts';
 
@@ -31,6 +32,8 @@ export function Board({ match, heading: Heading = 'h1' }: { match: LiveMatch; he
   }
 
   const need = inn.target && !inn.complete ? inn.target - inn.runs : null;
+  const needed = neededRate(inn);
+  const hatTrick = onHatTrick(data.balls, inn);
   const ballsLeft = 120 - inn.legalBalls;
   const over = inn.overs.at(-1)!;
   const at = (name: string | null) => inn.batters.find((b) => b.name === name);
@@ -51,14 +54,16 @@ export function Board({ match, heading: Heading = 'h1' }: { match: LiveMatch; he
         <div><dt>Overs</dt><dd><Roll value={oversText(inn.legalBalls)} /></dd></div>
         <div><dt>Run rate</dt><dd><Roll value={runRate(inn.runs, inn.legalBalls).toFixed(2)} /></dd></div>
         {inn.target && <div><dt>Target</dt><dd>{inn.target}</dd></div>}
+        {needed !== null && <div><dt>Needed</dt><dd><Roll value={needed.toFixed(2)} /></dd></div>}
       </dl>
       <p className="chase">{card.result ?? (need !== null ? `Need ${need} from ${ballsLeft} balls` : `${inn.bowlingTeam} bowling, innings ${inn.number}`)}</p>
+      <p className="badges" role="status">{inn.freeHitNext && !inn.complete && <b>Free hit</b>}{hatTrick && <b>Hat-trick ball</b>}</p>
       <ul className="crease">
         {[inn.striker, inn.nonStriker].map((n, i) => {
           const b = at(n);
-          return <li key={i} className={i === 0 && n ? 'striker' : ''}><span>{n ?? 'New batter coming in'}{i === 0 && n && <span className="sr">, on strike</span>}</span>{n && <b>{b?.runs ?? 0} <small>{b?.balls ?? 0}</small></b>}</li>;
+          return <li key={i} className={i === 0 && n ? 'striker' : ''}><span>{n ?? 'New batter coming in'}{i === 0 && n && <span className="sr">, on strike</span>}{!!b?.balls && <small>SR {strikeRate(b.runs, b.balls)}</small>}</span>{n && <b>{b?.runs ?? 0} <small>{b?.balls ?? 0}</small></b>}</li>;
         })}
-        <li><span>{bowler.name}</span><b>{bowler.wickets}/{bowler.runs} <small>{oversText(bowler.legalBalls)}</small></b></li>
+        <li><span>{bowler.name}{bowler.legalBalls > 0 && <small>Econ {runRate(bowler.runs, bowler.legalBalls).toFixed(1)}</small>}</span><b>{bowler.wickets}/{bowler.runs} <small>{oversText(bowler.legalBalls)}</small></b></li>
       </ul>
       <ol className="this-over" aria-label={`Over ${over.over} so far`}>
         {over.balls.map((n, i) => <li key={`${over.over}.${i}`} data-kind={kindOf(n)}>{n}</li>)}

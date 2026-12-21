@@ -28,7 +28,9 @@ Pick your side and see how the room is split. Tap an emoji and it floats up on e
 - **Lets you play along.** Call the runs in the next over: 10 points for the right box, 3 for the one beside it. It locks at the first ball.
 - **Fan rooms, not one giant chat.** Up to 1,000 fans share a room, with its own talk and cheers. Send friends a link to sit together, start an empty room, or see which room is loudest today.
 - **Feels like a full ground.** Pick a side, see how many fans are watching and who they support, cheer with emoji, and send a message in one tap. Every count is real people connected right now.
-- **Shows the match, not just the score.** Win chance after every ball, run rate against the rate needed, runs in each over, and both innings compared.
+- **Shows the match, not just the score.** Win chance after every ball, run rate against the rate needed, runs and wickets in each over, both innings compared, where the runs came from, and each phase of the innings.
+- **Knows the history.** Last five results between the teams, each player's last five scores, and how the batter has done against the bowler. It all comes from matches already played here.
+- **Celebrates.** A four or six bursts across the screen for under two seconds. Sound and buzz are there if you want them, and a wicket, a milestone or the worm can be shared as a picture.
 - **Talks cricket.** An AI writes the commentary, but only from what happened. A line with a name or number that is not in the ball's data is thrown away and a plain one stands in.
 - **Answers questions**, typed or spoken, in English, Hindi or Hinglish. If the match data cannot answer, it says so.
 - **Keeps chat friendly.** Abuse is blocked in English, Hindi and Hinglish, and nobody can flood the room.
@@ -69,6 +71,8 @@ The shared fan login has shared limits: one prediction an over and 5 messages pe
 | G1 Two instances over Redis | Done. The live site runs two copies of the server |
 | G2 Innings summary | Done |
 | Extra: win chance and graphs | Done |
+| Extra: form, past meetings, batter against bowler, phases, stands, fielding | Done |
+| Extra: feed filters, boundary bursts, sound, pictures to share | Done |
 | Extra: team support, viewer count, emoji cheers | Done |
 | Extra: fan rooms with invite links | Done |
 | Bonus: wicket alerts | Works in Chrome on a Mac and on Android. Not yet tried on an iPhone |
@@ -85,6 +89,7 @@ The shared fan login has shared limits: one prediction an over and 5 messages pe
 | `src/server/simulator.ts` | The match, leader election, bowling one ball |
 | `src/server/hub.ts` | WebSocket fan-out, replay, gap repair, viewer counts, cheers |
 | `src/shared/chance.ts` | Win chance |
+| `src/shared/stats.ts` | Stands, phases, milestones, fielding, form and match-ups, all worked out from the balls |
 | `src/server/predictions.ts` | Locking, scoring, leaderboard |
 | `src/server/ask.ts`, `commentary.ts`, `grounding.ts`, `moderation.ts` | The AI features and their guards |
 | `src/client` | Landing page, match centre, offline worker |
@@ -98,6 +103,7 @@ Errors are `{ "error": "..." }`: 400 bad input, 401 not logged in, 403 not allow
 | `GET /api/health` | `{ "status": "ok" }` |
 | `POST /api/auth/signup`, `/login` | `{ token, user }`. Send `Authorization: Bearer <token>` |
 | `GET /api/matches`, `/api/matches/:id`, `/:id/scorecard` | List, full snapshot, scorecard |
+| `GET /api/matches/:id/history` | Past results, player form and batter against bowler, from the matches still stored |
 | `GET /api/matches/:id/balls?since=` | Every ball after `since` |
 | `WS /ws?matchId=&since=&side=&room=` | Missed balls first, then live. Without `since`, live only. `side` is `a` or `b`, the team you support. `room` asks for a fan room, and 0 means none. Fans can send `side a`, `cheer 0` to `cheer 4`, or `room 3` to move |
 | `POST /api/matches/:id/predictions` | `{ innings, over, bucket }`. Overs count from 1. Only the next over is open; `GET /api/matches` shows it as `openOver` |

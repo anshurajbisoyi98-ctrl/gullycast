@@ -45,6 +45,12 @@ The score is for everyone; talk is not. Fans sit in rooms of up to 1,000 (`ROOM_
 
 [`src/shared/chance.ts`](src/shared/chance.ts) works backwards from the end of the innings through every combination of balls left, wickets left and runs, using the same odds the demo bowls with. So it is exact for the demo match. A real match would need odds measured from real matches. A test plays out matches and checks that a 70% chance wins about 70% of the time.
 
+## Numbers from the balls
+
+[`src/shared/stats.ts`](src/shared/stats.ts) works out stands, phases, dot balls, milestones and fielding from the list of balls the page already holds. Nothing extra is sent or stored, so a fan who joins late sees the same numbers as one who was there.
+
+Form and past meetings come from `GET /api/matches/:id/history`, which reads the earlier matches still in `balls`. Each server works it out once per match and keeps the answer, because past matches do not change. A match that has lost its first balls to the daily clean-up is left out.
+
 ## Data model
 
 ```mermaid

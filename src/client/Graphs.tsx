@@ -2,6 +2,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { chanceOf } from '../shared/chance.ts';
 import type { Ball, Innings } from '../shared/types.ts';
 import { Page } from './panels.tsx';
+import { ShareButton } from './ShareButton.tsx';
+import { SIDE, wormCard } from './share.ts';
+import { HowScored, Phases } from './Stats.tsx';
 import type { LiveMatch } from './useMatch.ts';
 
 type Point = [over: number, value: number];
@@ -76,13 +79,14 @@ export function WinChance({ match }: { match: LiveMatch }) {
 
 const heat = (runs: number) => (runs > 10 ? 3 : runs > 5 ? 2 : 1);
 function EachOver({ inn, calling }: { inn: Innings; calling?: number }) {
+  const most = Math.max(12, ...inn.overs.map((o) => o.runs));
   return (
     <ol className="heat">
       {Array.from({ length: 20 }, (_, i) => {
         const o = inn.overs.find((x) => x.over === i + 1);
         return (
           <li key={i} data-heat={o && heat(o.runs)} data-now={(o && !o.complete) || undefined} data-calling={calling === i + 1 || undefined}>
-            <span aria-hidden="true">{i + 1}</span><b aria-hidden="true">{o?.runs}</b>{!!o?.wickets && <em aria-hidden="true">{o.wickets > 1 && o.wickets}W</em>}
+            <span aria-hidden="true">{i + 1}</span><b aria-hidden="true" style={{ height: o ? 20 + (o.runs / most) * 92 : undefined }}>{o?.runs}</b>{!!o?.wickets && <em aria-hidden="true">{Array.from({ length: o.wickets }, (_, w) => <i key={w} />)}</em>}
             <span className="sr">Over {i + 1}: {o ? `${o.runs} runs${o.wickets ? `, ${o.wickets} out` : ''}` : 'not bowled yet'}</span>
           </li>
         );
@@ -116,11 +120,14 @@ export function Graphs({ match }: { match: LiveMatch }) {
       </Page>
       <Page title="Runs in each over" className="each">
         <EachOver inn={inn} calling={open?.cycle === card.cycle && open.innings === inn.number ? open.over : undefined} />
-        <p className="heat-key hint"><i data-heat="1" />0–5<i data-heat="2" />6–10<i data-heat="3" />11+<em>W</em>Wicket</p>
+        <p className="heat-key hint"><i data-heat="1" />0–5<i data-heat="2" />6–10<i data-heat="3" />11+<em><i /></em>Wicket</p>
       </Page>
       <Page title="Worm" extra={<Key lines={played.map(({ n }) => ({ name: n.battingTeam, color: color(n.battingTeam), value: `${n.runs}/${n.wickets}` }))} />}>
         <LineGraph lines={worm} max={topRuns} step={40} summary={`Runs as the overs go by. ${played.map(({ n }) => `${n.battingTeam} ${n.runs} for ${n.wickets}`).join(', ')}.`} />
+        <ShareButton label="Share this graph" name="gullycast-worm" draw={() => wormCard({ title: card.result ?? `${inn.battingTeam} ${inn.runs}/${inn.wickets}`, lines: worm.map((l, i) => ({ name: l.name.split(' ')[0], color: SIDE[l.name === data.match.teamA ? 'a' : 'b'].bright, points: l.points, outs: l.outs!, score: `${played[i].n.runs}/${played[i].n.wickets}` })) })} />
       </Page>
+      <HowScored match={match} />
+      <Phases match={match} />
     </>
   );
 }

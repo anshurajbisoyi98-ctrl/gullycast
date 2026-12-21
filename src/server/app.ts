@@ -13,6 +13,7 @@ import { DEMO_ADMIN, login, seal, sealed, signup, type User, userFromHeader } fr
 import { allow } from './bus.ts';
 import { postChat, recentChat } from './chat.ts';
 import { query } from './db.ts';
+import { pastMatches } from './history.ts';
 import { ballsAfter, openRooms } from './hub.ts';
 import { leaderboard, myPredictions, predict } from './predictions.ts';
 import { isPushEndpoint, pushKey } from './push.ts';
@@ -131,6 +132,9 @@ export async function buildApp() {
     const { seq, card } = await currentCard(match.id);
     return { seq, ...card };
   });
+
+  /** Recent form, past results and who has the better of whom, from the stored matches between these teams. */
+  app.get('/api/matches/:id/history', async (req: Req) => pastMatches(await findMatch(req.params.id)));
 
   app.get('/api/matches/:id/balls', async (req: Req, reply) => {
     const match = await findMatch(req.params.id);
