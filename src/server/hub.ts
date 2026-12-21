@@ -1,15 +1,16 @@
 import type { Server } from 'node:http';
 import { WebSocket, WebSocketServer } from 'ws';
-import type { Ball } from '../shared/types.ts';
-import { markWatched, onMessage } from './bus.ts';
+import { type Ball, CHEERS, type Crowd, type Side } from '../shared/types.ts';
+import { leaveCrowd, markWatched, onMessage, publish, sumAcross, tally } from './bus.ts';
 import { query } from './db.ts';
 
 const RING = 1000; // about 40 minutes of balls: ordinary reconnects never touch Postgres
 const BATCH = 1000;
+const CHEER_LIMIT = 12; // taps one fan can send every two seconds; more are dropped
 const MAX_BUFFERED = 1_000_000; // bytes queued for one slow phone before we drop it
 
-interface Client { ws: WebSocket; sent: number; live: boolean; alive: boolean }
-interface Room { clients: Set<Client>; ring: { seq: number; json: string }[]; last: number; lastAt: number; repairing: boolean }
+interface Client { ws: WebSocket; sent: number; live: boolean; alive: boolean; side: Side | null; cheers: number }
+interface Room { clients: Set<Client>; ring: { seq: number; json: string }[]; last: number; lastAt: number; repairing: boolean; cheers: number[]; crowd: string }
 const rooms = new Map<string, Room>();
 
 export const ballsAfter = (matchId: string, since: number, limit = BATCH) =>
@@ -96,10 +97,42 @@ async function replay(matchId: string, room: Room, c: Client, since: number) {
   }
 }
 
+const quiet = () => CHEERS.map(() => 0);
+const sideFrom = (text: string | null | undefined): Side | null => (text === 'a' || text === 'b' ? text : null);
+
+/** What fans may send us: "side a" when they pick a team, "cheer 0" when they tap an emoji. Anything else is only a sign of life. */
+function hear(room: Room, c: Client, message: string) {
+  const [what, value] = message.split(' ');
+  if (what === 'side') c.side = sideFrom(value);
+  if (what === 'cheer' && /^\d$/.test(value ?? '') && Number(value) < CHEERS.length && c.cheers++ < CHEER_LIMIT) room.cheers[Number(value)]++;
+}
+
+/** Taps go out in bunches, so a thousand fans cheering a six is two messages a second and not a thousand. */
+function passOnCheers(matchId: string, room: Room) {
+  if (!room.cheers.some(Boolean)) return;
+  const counts = room.cheers;
+  room.cheers = quiet();
+  publish(matchId, 0, { type: 'cheer', counts });
+  void tally(`cheers:${matchId}`, counts);
+}
+
+/** Tell this instance's fans who is here, whenever that has changed. */
+async function count(matchId: string, room: Room) {
+  const here = [...room.clients];
+  const [[watching, a, b], cheers] = await Promise.all([
+    sumAcross(`crowd:${matchId}`, [here.length, here.filter((c) => c.side === 'a').length, here.filter((c) => c.side === 'b').length]),
+    tally(`cheers:${matchId}`, quiet()),
+  ]);
+  const crowd = JSON.stringify({ type: 'crowd', watching, a, b, cheers } satisfies Crowd);
+  if (crowd === room.crowd) return;
+  room.crowd = crowd;
+  for (const c of room.clients) send(room, c, crowd);
+}
+
 export async function startHub(server: Server) {
   for (const m of await query<{ id: string; last_seq: number }>('select id, last_seq from matches')) {
     const ring = await ballsAfter(m.id, m.last_seq - RING);
-    rooms.set(m.id, { clients: new Set(), ring, last: ring.at(-1)?.seq ?? m.last_seq, lastAt: Date.now(), repairing: false });
+    rooms.set(m.id, { clients: new Set(), ring, last: ring.at(-1)?.seq ?? m.last_seq, lastAt: Date.now(), repairing: false, cheers: quiet(), crowd: '' });
   }
   onMessage(onBus);
 
@@ -113,11 +146,13 @@ export async function startHub(server: Server) {
     const raw = params.get('since');
     if (raw !== null && !/^\d{1,15}$/.test(raw)) return ws.close(4400, 'since must be a whole number');
 
-    const c: Client = { ws, sent: room.last, live: false, alive: true };
+    const c: Client = { ws, sent: room.last, live: false, alive: true, side: sideFrom(params.get('side')), cheers: 0 };
     room.clients.add(c);
     ws.on('close', () => room.clients.delete(c));
     ws.on('pong', () => (c.alive = true));
+    ws.on('message', (m) => hear(room, c, m.toString()));
     ws.send(JSON.stringify({ type: 'hello', matchId, lastSeq: room.last }));
+    if (room.crowd) ws.send(room.crowd);
     void markWatched();
     // A client ahead of us (say, after a database reset) starts from live and sees lastSeq in hello.
     if (raw === null || Number(raw) > room.last) c.live = true;
@@ -141,7 +176,13 @@ export async function startHub(server: Server) {
     for (const [id, room] of rooms) if (Date.now() - room.lastAt > 3000) void repair(id, room);
   }, 500);
 
+  const cheering = setInterval(() => { for (const [id, room] of rooms) passOnCheers(id, room); }, 400);
+  const allowance = setInterval(() => { for (const room of rooms.values()) for (const c of room.clients) c.cheers = 0; }, 2000);
+  const counting = setInterval(() => { for (const [id, room] of rooms) void count(id, room).catch((e) => console.error('crowd:', e.message)); }, 1000);
+
   return () => {
+    for (const t of [cheering, allowance, counting]) clearInterval(t);
+    for (const id of rooms.keys()) void leaveCrowd(`crowd:${id}`);
     clearInterval(heartbeat);
     clearInterval(watchdog);
     for (const room of rooms.values()) for (const c of room.clients) c.ws.close(1012, 'Restarting');

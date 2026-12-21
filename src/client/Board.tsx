@@ -40,13 +40,13 @@ export function Board({ match, heading: Heading = 'h1' }: { match: LiveMatch; he
   const legal = over.balls.filter((n) => !/wd|nb/.test(n)).length;
 
   return (
-    <section className="board" aria-label="Scoreboard" data-mood={mood}>
+    <section className="board" aria-label="Scoreboard" data-mood={mood} data-side={inn.battingTeam === data.match.teamA ? 'a' : 'b'}>
+      <Freshness match={match} />
+      <p className="sr">{inn.battingTeam} {inn.runs} for {inn.wickets} after {oversText(inn.legalBalls)} overs. Run rate {runRate(inn.runs, inn.legalBalls).toFixed(2)}.</p>
       <div className="board-top">
         <Heading className="board-team">{inn.battingTeam}</Heading>
-        <Freshness match={match} />
+        <div className="total"><Roll value={`${inn.runs}/${inn.wickets}`} /></div>
       </div>
-      <p className="sr">{inn.battingTeam} {inn.runs} for {inn.wickets} after {oversText(inn.legalBalls)} overs. Run rate {runRate(inn.runs, inn.legalBalls).toFixed(2)}.</p>
-      <div className={`total${inn.runs > 99 ? ' long' : ''}`}><Roll value={`${inn.runs}/${inn.wickets}`} /></div>
       <dl className="figures" aria-hidden="true">
         <div><dt>Overs</dt><dd><Roll value={oversText(inn.legalBalls)} /></dd></div>
         <div><dt>Run rate</dt><dd><Roll value={runRate(inn.runs, inn.legalBalls).toFixed(2)} /></dd></div>

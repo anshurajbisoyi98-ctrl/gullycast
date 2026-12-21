@@ -1,4 +1,5 @@
 import type pg from 'pg';
+import { OUTCOMES, winChance } from '../shared/chance.ts';
 import { addBall, isLegal, newInnings, openAfter, oversText, runRate, scorecard } from '../shared/scoring.ts';
 import type { Ball, Delivery, Innings, Scorecard } from '../shared/types.ts';
 import { publish } from './bus.ts';
@@ -12,15 +13,6 @@ import { summarise } from './summary.ts';
 
 type Rng = () => number;
 const pick = <T>(xs: T[], rng: Rng) => xs[Math.floor(rng() * xs.length)];
-
-/** Roughly how often things happen in a T20. */
-const OUTCOMES: [number, Partial<Delivery>][] = [
-  [0.33, {}], [0.36, { runsBat: 1 }], [0.07, { runsBat: 2 }], [0.005, { runsBat: 3 }],
-  [0.11, { runsBat: 4 }], [0.055, { runsBat: 6 }],
-  [0.03, { extras: 1, extraType: 'wide' }], [0.002, { extras: 5, extraType: 'wide' }],
-  [0.004, { extras: 1, extraType: 'noball' }], [0.002, { runsBat: 4, extras: 1, extraType: 'noball' }],
-  [0.012, { extras: 1, extraType: 'legbye' }], [0.004, { extras: 1, extraType: 'bye' }],
-];
 
 export function randomDelivery(inn: Innings, striker: string, nonStriker: string, rng: Rng): Delivery {
   let r = rng();
@@ -75,6 +67,7 @@ export function nextBall(card: Scorecard, teams: [string, string], at: { matchId
     },
     ts: at.ts, commentary: '', commentaryBy: 'template',
   };
+  ball.chance = Math.round(winChance({ ...ball.score, legalBalls }) * 1000) / 1000;
   ball.commentary = templateLine(ball);
   return ball;
 }

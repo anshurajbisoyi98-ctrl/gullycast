@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { oversText } from '../shared/scoring.ts';
 import { setSession, useSession } from './api.ts';
 import { Board } from './Board.tsx';
+import { Cheers, Sides, Watching } from './Crowd.tsx';
+import { Graphs, WinChance } from './Graphs.tsx';
 import { Login } from './Login.tsx';
 import { Ask, Card, Chat, Feed, Leaders, Predict } from './panels.tsx';
 import { Roll } from './Score.tsx';
@@ -11,7 +13,7 @@ import { type LiveMatch, useMatch } from './useMatch.ts';
 import { WicketAlerts } from './WicketAlerts.tsx';
 
 const features = () => import('./motion.ts').then((x) => x.default);
-const TABS = ['Balls', 'Chat', 'Ask', 'Scorecard', 'Leaders'] as const;
+const TABS = ['Balls', 'Chat', 'Graphs', 'Ask', 'Scorecard', 'Leaders'] as const;
 
 /** Speaks wickets and the end of each over. Every ball would be noise. */
 function Announcer({ match }: { match: LiveMatch }) {
@@ -42,6 +44,15 @@ export function Match({ id }: { id: string }) {
   const [past, setPast] = useState(false);
   // Once the big score has scrolled away, a small one takes its place in the bar.
   useEffect(() => { const o = new IntersectionObserver(([e]) => setPast(!e.isIntersecting && e.boundingClientRect.top < 0), { rootMargin: '-56px 0px 0px' }); o.observe(board.current!); return () => o.disconnect(); }, []);
+  const tabs = useRef<HTMLElement>(null);
+  // On a phone the sections sit under the score, so choosing one also brings it up the screen.
+  const top = useRef<HTMLDivElement>(null);
+  const show = (t: (typeof TABS)[number]) => {
+    setTab(t);
+    if (matchMedia('(max-width: 1179px)').matches) requestAnimationFrame(() => top.current!.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
+  };
+  // Six tabs do not fit a small phone, so the chosen one is brought into view.
+  useEffect(() => { const b = tabs.current!.querySelector<HTMLElement>('[aria-current]')!; tabs.current!.scrollTo({ left: b.offsetLeft - (tabs.current!.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); }, [tab]);
   const inn = match.card.innings.at(-1);
   useEffect(() => { document.title = inn ? `${inn.runs}/${inn.wickets} (${oversText(inn.legalBalls)}) ${inn.battingTeam} | Gullycast` : 'Live match | Gullycast'; }, [inn]);
 
@@ -50,28 +61,33 @@ export function Match({ id }: { id: string }) {
       <a className="skip" href="#panels">Skip to the match</a>
       <header className="bar">
         <a href="/" className="brand">Gullycast</a>
+        <Watching match={match} />
         {inn && <p className="mini" data-shown={past || undefined} aria-hidden="true"><b><Roll value={`${inn.runs}/${inn.wickets}`} /></b> {oversText(inn.legalBalls)}</p>}
         {session ? <button className="plain" onClick={() => setSession(null)}>Log out {session.user.name}</button> : <button className="plain" onClick={() => needLogin(() => {})}>Log in</button>}
       </header>
-      <main className="match">
-        <div className="lead">
-          <div><Board match={match} /><span ref={board} className="gone-past" /></div>
+      <main className="match" data-tab={tab}>
+        <div className="score"><Board match={match} /><span ref={board} className="gone-past" /></div>
+        <WinChance match={match} />
+        <Sides match={match} />
+        <div className="call-over">
           <Predict match={match} id={id} needLogin={needLogin} />
           <WicketAlerts id={id} needLogin={needLogin} />
         </div>
-        <div className="rest">
-        <m.nav layoutRoot className="tabs" aria-label="Match sections">
-          {TABS.map((t) => <button key={t} aria-current={tab === t ? 'true' : undefined} data-tab={t} onClick={() => setTab(t)}>{tab === t && <m.span layoutId="tab" layoutDependency={tab} className="thumb" transition={{ type: 'spring', bounce: 0, visualDuration: 0.28 }} />}<span>{t}</span></button>)}
-        </m.nav>
-        <div id="panels" className="panels" data-tab={tab} tabIndex={-1}>
+        <div className="middle">
+          <div ref={top} className="top" />
+          <m.nav layoutRoot layoutScroll className="tabs" aria-label="Match sections" ref={tabs}>
+            {TABS.map((t) => <button key={t} aria-current={tab === t ? 'true' : undefined} data-tab={t} onClick={() => show(t)}>{tab === t && <m.span layoutId="tab" layoutDependency={tab} className="thumb" transition={{ type: 'spring', bounce: 0, visualDuration: 0.28 }} />}<span>{t}</span></button>)}
+          </m.nav>
+          <div id="panels" tabIndex={-1} />
+          <div data-panel="Graphs"><Graphs match={match} /></div>
           <div data-panel="Balls"><Feed match={match} /></div>
           <div data-panel="Scorecard"><Card match={match} /></div>
-          <div className="side">
-          <div data-panel="Chat"><Chat match={match} id={id} needLogin={needLogin} /></div>
-          <div data-panel="Ask"><Ask id={id} needLogin={needLogin} /></div>
           <div data-panel="Leaders"><Leaders match={match} /></div>
-          </div>
         </div>
+        <div data-panel="Ask"><Ask id={id} needLogin={needLogin} /></div>
+        <div className="room">
+          <div data-panel="Chat"><Chat match={match} id={id} needLogin={needLogin} /></div>
+          <Cheers match={match} onTalk={() => show('Chat')} />
         </div>
       </main>
       <Announcer match={match} />

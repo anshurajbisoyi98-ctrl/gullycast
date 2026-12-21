@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Redis } from 'ioredis';
 import { config } from './config.ts';
 
@@ -74,6 +75,41 @@ export async function countToday(name: string): Promise<number> {
   const n = (memoryCounts.get(key) ?? 0) + 1;
   memoryCounts.set(key, n);
   return n;
+}
+
+const me = randomUUID();
+const STALE = 10_000; // an instance that has said nothing for this long has gone, and its fans with it
+/** Adds up numbers that each instance holds a part of, such as how many fans are connected to it. */
+export async function sumAcross(key: string, mine: number[]): Promise<number[]> {
+  if (redis?.status !== 'ready') return mine;
+  try {
+    await redis.hset(key, me, JSON.stringify([Date.now(), ...mine]));
+    const parts = Object.entries(await redis.hgetall(key)).map(([id, json]) => ({ id, nums: JSON.parse(json) as number[] }));
+    const gone = parts.filter((p) => p.nums[0] < Date.now() - STALE).map((p) => p.id);
+    if (gone.length) await redis.hdel(key, ...gone);
+    return mine.map((_, i) => parts.reduce((t, p) => t + (gone.includes(p.id) ? 0 : p.nums[i + 1]), 0));
+  } catch { return mine; }
+}
+export const leaveCrowd = async (key: string) => { if (redis?.status === 'ready') await redis.hdel(key, me).catch(() => {}); };
+
+let tallyDay = '';
+let memoryTally: number[] = [];
+/** Running totals for today, shared by every instance. Pass zeros to read them. */
+export async function tally(name: string, add: number[]): Promise<number[]> {
+  const day = new Date().toISOString().slice(0, 10);
+  if (tallyDay !== day) { tallyDay = day; memoryTally = []; }
+  if (redis?.status === 'ready') {
+    try {
+      const key = `tally:${name}:${day}`;
+      const step = redis.pipeline();
+      add.forEach((n, i) => n > 0 && step.hincrby(key, String(i), n));
+      if (add.some(Boolean)) { step.expire(key, 90_000); await step.exec(); }
+      const all = await redis.hgetall(key);
+      return add.map((_, i) => Number(all[i] ?? 0));
+    } catch { /* fall through */ }
+  }
+  memoryTally = add.map((n, i) => (memoryTally[i] ?? 0) + n);
+  return memoryTally;
 }
 
 let watchedUntil = 0;

@@ -12,6 +12,9 @@
 - **Chat stays open if the model is down.** The word list still blocks obvious abuse, and the message is checked again after 30 seconds and withdrawn if needed.
 - **Site and server can live apart.** The API accepts calls from any address. That is safe because it uses bearer tokens and never cookies.
 - **Points only.** No money in, no prizes, so predictions stay clear of India's rules on money games. This is our reading, not legal advice.
+- **The crowd numbers are real.** "19 watching" means 19 open pages, and a team's fans are the open pages that picked it. No login is needed to pick a side or cheer. One person with two tabs counts twice, because the alternative is giving every visitor a tracking id.
+- **The graphs are our own SVG**, not a chart library. Three kinds of graph did not justify one on a phone's data.
+- **Win chance uses the demo's own odds**, so it is exact here and would need real odds for a real match. Ask the match still declines "who will win?", because it only answers from what has happened.
 - **The ball is drawn by a small shader we wrote**, not a 3D library. It is one file of a few kilobytes, it stops drawing when still, and a picture replaces it where WebGL is missing. Motion is used only for the tab marker and the sign-in sheet, and loads after the score.
 - **Bearer token in local storage.** The contract asks for bearer tokens. Script injection is the risk, so the page allows only its own scripts and shows chat as plain text.
 

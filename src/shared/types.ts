@@ -31,6 +31,8 @@ export interface Ball extends Delivery {
   freeHit: boolean;
   /** Score after this ball. */
   score: { runs: number; wickets: number; overs: string; runRate: number; target: number | null };
+  /** 0 to 1: the batting side's chance of winning after this ball. Balls stored by older versions have none. */
+  chance?: number;
   /** Server clock, ms. */
   ts: number;
   commentary: string;
@@ -66,7 +68,12 @@ export interface Scorecard { cycle: number; innings: Innings[]; result: string |
 export type Bucket = '0-5' | '6-10' | '11+';
 export interface OpenOver { innings: number; over: number }
 export interface LeaderRow { rank: number; userId: number; name: string; points: number; predictions: number; correct: number }
-export interface ChatMessage { type: 'chat'; id: number; userId: number; name: string; text: string; ts: number }
+/** Which side a fan supports: the first team or the second. */
+export type Side = 'a' | 'b';
+export interface ChatMessage { type: 'chat'; id: number; userId: number; name: string; text: string; ts: number; side: Side | null }
+export const CHEERS = ['🔥', '🏏', '🎉', '❤️', '👏'];
+/** Who is here right now, and how often each cheer was tapped today. */
+export interface Crowd { type: 'crowd'; watching: number; a: number; b: number; cheers: number[] }
 export interface InningsSummary { type: 'summary'; cycle: number; innings: number; headline: string; highlights: string[]; by: 'ai' | 'template' }
 
 export interface MatchInfo {

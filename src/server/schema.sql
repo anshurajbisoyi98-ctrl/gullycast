@@ -69,6 +69,8 @@ create table if not exists chat (
   removed boolean not null default false,
   created_at timestamptz not null default now()
 );
+-- Which side the fan was with when they wrote it: the match's first team or its second.
+alter table chat add column if not exists side text check (side in ('a', 'b'));
 create index if not exists chat_recent on chat (match_id, id desc) where not removed;
 create index if not exists chat_user on chat (user_id);
 

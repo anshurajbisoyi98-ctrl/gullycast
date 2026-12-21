@@ -74,6 +74,48 @@ test('two fans call an over, see it scored, and see each other on the board and 
   await expect(b.getByLabel('Messages')).not.toContainText('message 6');
 });
 
+test('the fan room: sides, viewers, cheers and quick messages reach other fans', async ({ browser, request }) => {
+  const [a, b] = await Promise.all([fan(browser, 'Isha'), fan(browser, 'Dev')]);
+  await bowl(request);
+  await a.getByRole('button', { name: /Bandra Breakers/ }).click();
+  await b.getByRole('button', { name: /Chepauk Chargers/ }).click();
+  await expect(a.getByRole('heading', { name: 'You’re with Bandra Breakers' })).toBeVisible();
+  for (const page of [a, b]) {
+    await expect(page.getByRole('button', { name: /Bandra Breakers/ })).toContainText('1 fan here');
+    await expect(page.getByRole('button', { name: /Chepauk Chargers/ })).toContainText('1 fan here');
+    await expect(page.getByText(/^[2-9] watching/)).toBeVisible();
+  }
+  await a.getByRole('button', { name: /Send fire/ }).click();
+  await expect(b.locator('.air span')).toHaveText(['🔥']);
+  await expect(b.getByRole('button', { name: /Send fire, [1-9]/ })).toBeVisible();
+  await b.getByRole('button', { name: 'Talk to other fans' }).click();
+  await tab(a, 'Chat');
+  await a.getByRole('button', { name: 'Come on Bandra!' }).click();
+  await expect(b.locator('.message', { hasText: 'Come on Bandra!' })).toContainText('IshaBandra');
+  await tab(b, 'Balls');
+  for (let i = 0; i < 4; i++) { await a.getByLabel('Message', { exact: true }).fill(`one more ${i}\u2003${'and on '.repeat(30)}`); await a.getByLabel('Message', { exact: true }).press('Enter'); await expect(b.locator('.message', { hasText: `one more ${i}` })).toHaveCount(1); }
+  await tab(b, 'Chat');
+  await expect(b.locator('.message').last()).toBeInViewport({ ratio: 0.8 });
+  await a.reload();
+  await expect(a.getByRole('heading', { name: 'You’re with Bandra Breakers' })).toBeVisible();
+});
+
+test('the graphs show the match as it stands', async ({ page, request }) => {
+  let last = (await bowl(request)).at(-1)!;
+  while (!(last.innings === 2 && last.over > 3 && last.over < 15)) [last] = await bowl(request);
+  await page.goto('/match/demo');
+  await tab(page, 'Graphs');
+  const { innings: [one, two] } = await (await request.get('/api/matches/demo/scorecard')).json() as { innings: Innings[] };
+  await expect(page.getByRole('img', { name: /Runs as the overs go by/ })).toHaveAccessibleName(`Runs as the overs go by. ${one.battingTeam} ${one.runs} for ${one.wickets}, ${two.battingTeam} ${two.runs} for ${two.wickets}.`);
+  const needed = (two.target! - two.runs) / (20 - two.legalBalls / 6);
+  await expect(page.getByRole('img', { name: /Run rate by over/ })).toHaveAccessibleName(`Run rate by over. Run rate ${runRate(two.runs, two.legalBalls).toFixed(2)}, Needed ${needed.toFixed(2)}.`);
+  await expect(page.locator('.heat li b')).toHaveText(Array.from({ length: 20 }, (_, i) => String(two.overs[i]?.runs ?? '')));
+  const shares = (await page.locator('.win .split-names b').allTextContents()).map((t) => parseInt(t, 10));
+  expect(shares[0] + shares[1]).toBe(100);
+  await page.locator('.graph').first().hover({ position: { x: 80, y: 80 } });
+  await expect(page.locator('.tooltip')).toContainText(/After \d+\.\d overs/);
+});
+
 test('wickets are announced to screen readers, and the innings summary appears', async ({ page, request }) => {
   await page.goto('/match/demo');
   await bowl(request);
@@ -114,7 +156,7 @@ test('the worst names and messages do not break a small phone', async ({ browser
   await expect(a.getByRole('button', { name: /6–10/ })).toBeEnabled();
   await a.getByRole('button', { name: /6–10/ }).click();
   await expect(a.getByText(/You’re in/)).toBeVisible();
-  for (const t of ['Chat', 'Leaders', 'Scorecard', 'Balls', 'Ask']) {
+  for (const t of ['Chat', 'Graphs', 'Leaders', 'Scorecard', 'Balls', 'Ask']) {
     await tab(a, t);
     expect(await a.evaluate(() => document.documentElement.scrollWidth - innerWidth), t).toBeLessThanOrEqual(0);
     await a.screenshot({ path: `.local/worst-${t}.png` });

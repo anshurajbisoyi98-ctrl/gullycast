@@ -33,7 +33,7 @@ const Email = z.string().trim().toLowerCase().max(254).pipe(z.email('Enter a val
 const Signup = z.object({ email: Email, password: z.string().min(8, 'Use at least 8 characters').max(200), name: z.string().trim().min(1, 'Enter a name').max(40) });
 const Login = z.object({ email: Email, password: z.string().min(1).max(200) });
 const Predict = z.object({ innings: z.number().int().min(1).max(2), over: z.number().int().min(1).max(20), bucket: z.enum(['0-5', '6-10', '11+']) });
-const Chat = z.object({ text: z.string().trim().min(1, 'Write a message first').max(280, 'Keep it under 280 characters') });
+const Chat = z.object({ text: z.string().trim().min(1, 'Write a message first').max(280, 'Keep it under 280 characters'), side: z.enum(['a', 'b']).nullish() });
 const Ask = z.object({ question: z.string().trim().min(1, 'Ask a question first').max(300, 'Keep it under 300 characters') });
 const Speak = z.object({ text: z.string().min(1).max(1000), seal: z.string().max(64) });
 const Simulate = z.object({ balls: z.number().int().min(1).max(30).default(1) });
@@ -169,8 +169,8 @@ export async function buildApp() {
   app.get('/api/matches/:id/chat', async (req: Req) => ({ messages: await recentChat((await findMatch(req.params.id)).id) }));
   app.post('/api/matches/:id/chat', async (req: Req, reply) => {
     const user = await needUser(req);
-    const { text } = parse(Chat, req.body);
-    const r = await postChat((await findMatch(req.params.id)).id, user, text);
+    const { text, side } = parse(Chat, req.body);
+    const r = await postChat((await findMatch(req.params.id)).id, user, text, side ?? null);
     if (!r.ok) throw new HttpError(r.status, r.error);
     return reply.status(201).send({ message: r.message });
   });

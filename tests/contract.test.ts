@@ -245,6 +245,44 @@ describe('predictions', () => {
   });
 });
 
+describe('the crowd', () => {
+  type Crowd = { watching: number; a: number; b: number; cheers: number[] };
+  const crowd = (f: Fan) => f.events.findLast((e) => e.type === 'crowd') as unknown as Crowd | undefined;
+  const heard = (f: Fan) => f.events.filter((e) => e.type === 'cheer').reduce((t, e) => t.map((n, i) => n + (e.counts as number[])[i]), [0, 0, 0, 0, 0]);
+
+  test('viewers and supporters are counted across both instances, and leave when they go', async () => {
+    const fans = [new Fan(a.url, undefined, 'demo', 'a'), new Fan(b.url, undefined, 'demo', 'a'), new Fan(b.url, undefined, 'demo', 'b'), new Fan(a.url, undefined, 'demo', 'nonsense')];
+    await Promise.all(fans.map((f) => f.open()));
+    for (const f of fans) await until(() => { const c = crowd(f); return c?.watching === 4 && c.a === 2 && c.b === 1; });
+    fans[3].ws.send('side b');
+    await until(() => crowd(fans[0])!.b === 2);
+    fans[3].ws.send('side');
+    await until(() => crowd(fans[1])!.b === 1);
+    fans[1].close();
+    await until(() => { const c = crowd(fans[0])!; return c.watching === 3 && c.a === 1; });
+    fans.forEach((f) => f.close());
+  });
+
+  test('a cheer reaches fans on both instances, is added up, and cannot be flooded', async () => {
+    const [near, far] = [new Fan(a.url), new Fan(b.url)];
+    await Promise.all([near.open(), far.open()]);
+    await until(() => crowd(near) && crowd(far));
+    const before = crowd(far)!.cheers;
+    near.ws.send('cheer 1');
+    near.ws.send('cheer 1');
+    far.ws.send('cheer 4');
+    for (const f of [near, far]) await until(() => String(heard(f)) === '0,2,0,0,1');
+    await until(() => String(crowd(far)!.cheers) === String(before.map((n, i) => n + [0, 2, 0, 0, 1][i])));
+    for (const junk of ['cheer 9', 'cheer', 'cheer -1', 'cheer 1e3', '{}', 'still here']) near.ws.send(junk);
+    for (let i = 0; i < 200; i++) far.ws.send('cheer 0');
+    await sleep(1200);
+    expect(heard(near)[0]).toBeGreaterThan(0);
+    expect(heard(near)[0]).toBeLessThanOrEqual(24); // the two-second allowance may be renewed once in the middle
+    expect(heard(near).slice(1)).toEqual([2, 0, 0, 1]);
+    near.close(); far.close();
+  });
+});
+
 describe('chat', () => {
   const say = (token: string, text: string, url = a.url) => api(url, 'POST', '/api/matches/demo/chat', { text }, token);
 
@@ -256,6 +294,15 @@ describe('chat', () => {
     await until(() => watcher.events.some((e) => e.type === 'chat' && e.text === text && e.name === 'Meera'));
     expect((await call('GET', '/api/matches/demo/chat')).json.messages.at(-1).text).toBe(text);
     watcher.close();
+  });
+
+  test('a message carries the side the fan was with, or none', async () => {
+    const f = await newFan(a.url);
+    const post = async (side: unknown) => api(a.url, 'POST', '/api/matches/demo/chat', { text: 'good ball that', side }, f.token);
+    expect((await post('b')).json.message.side).toBe('b');
+    expect((await post(null)).json.message.side).toBeNull();
+    expect((await post('c')).status).toBe(400);
+    expect((await call('GET', '/api/matches/demo/chat')).json.messages.slice(-2).map((m: { side: string | null }) => m.side)).toEqual(['b', null]);
   });
 
   test('five messages in ten seconds, counted across instances, then 429', async () => {

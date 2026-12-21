@@ -10,33 +10,24 @@ A live cricket match centre. Every ball appears the moment it is bowled, the one
 
 ## What it looks like
 
-The match centre follows your device's light or dark setting.
+![The match centre on a computer: the scoreboard on the left, win chance and graphs in the middle, and the fan room with emoji floating up on the right](docs/images/match.webp)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/match-dark.webp">
-  <img alt="The match centre on a computer: scoreboard, ball-by-ball commentary, questions and fan chat side by side" src="docs/images/match-light.webp">
-</picture>
+These pictures are from a local copy with test fans.
 
-A wicket turns the board cherry and a six turns it green, until the next ball. Before each over, you call how many runs it will bring.
+Pick your side and see how the room is split. Tap an emoji and it floats up on every fan's screen. A wicket turns the board cherry and a six turns it green, until the next ball.
 
 <p align="center">
-  <img alt="The scoreboard in cherry red at 8 for 1, with the wicket described below" src="docs/images/wicket.webp" width="32%">
-  <img alt="The scoreboard in green at 24 for 1, after a six" src="docs/images/six.webp" width="32%">
-  <img alt="The 6 to 10 runs box chosen and locked for over 6, under a chart of runs in each over" src="docs/images/predict.webp" width="32%">
-</p>
-
-Ask a question and the answer is counted from the balls bowled. Chat with other fans, and climb the table by calling overs right.
-
-<p align="center">
-  <img alt="The question Who is the top scorer, answered with 57 off 34 balls" src="docs/images/ask.webp" width="32%">
-  <img alt="Four chat messages from fans, in English and Hinglish" src="docs/images/chat.webp" width="32%">
-  <img alt="Fans ranked by prediction points" src="docs/images/leaders.webp" width="32%">
+  <img alt="The match on a phone: scoreboard, win chance, and a row of emoji to tap at the bottom" src="docs/images/phone.webp" width="32%">
+  <img alt="Graphs on a phone: run rate against the rate needed, runs in each over, and both innings compared" src="docs/images/graphs.webp" width="32%">
+  <img alt="The fan room on a phone: messages tagged with each fan's team, with wickets and sixes among them" src="docs/images/room.webp" width="32%">
 </p>
 
 ## What it does
 
 - **Keeps up.** Every ball reaches every fan over a WebSocket. Drop out and come back, and you get what you missed, in order, before anything new.
 - **Lets you play along.** Call the runs in the next over: 10 points for the right box, 3 for the one beside it. It locks at the first ball.
+- **Feels like a full room.** Pick a side, see how many fans are watching and who they support, cheer with emoji, and send a message in one tap. Every count is real people connected right now.
+- **Shows the match, not just the score.** Win chance after every ball, run rate against the rate needed, runs in each over, and both innings compared.
 - **Talks cricket.** An AI writes the commentary, but only from what happened. A line with a name or number that is not in the ball's data is thrown away and a plain one stands in.
 - **Answers questions**, typed or spoken, in English, Hindi or Hinglish. If the match data cannot answer, it says so.
 - **Keeps chat friendly.** Abuse is blocked in English, Hindi and Hinglish, and nobody can flood the room.
@@ -76,6 +67,8 @@ The shared fan login has shared limits: one prediction an over and 5 messages pe
 | M7 Phone layout, loading, empty and error states, accessibility | Done |
 | G1 Two instances over Redis | Done. The live site runs two copies of the server |
 | G2 Innings summary | Done |
+| Extra: win chance and graphs | Done |
+| Extra: team support, viewer count, emoji cheers | Done |
 | Bonus: wicket alerts | Works in Chrome on a Mac and on Android. Not yet tried on an iPhone |
 | Bonus: offline scorecard | Works in Chrome on Android. Not yet tried on an iPhone |
 | Bonus: voice questions | Works in Chrome on a Mac and on Android. Not yet tried on an iPhone |
@@ -88,7 +81,8 @@ The shared fan login has shared limits: one prediction an over and 5 messages pe
 |---|---|
 | `src/shared` | Types and the scoring engine |
 | `src/server/simulator.ts` | The match, leader election, bowling one ball |
-| `src/server/hub.ts` | WebSocket fan-out, replay, gap repair |
+| `src/server/hub.ts` | WebSocket fan-out, replay, gap repair, viewer counts, cheers |
+| `src/shared/chance.ts` | Win chance |
 | `src/server/predictions.ts` | Locking, scoring, leaderboard |
 | `src/server/ask.ts`, `commentary.ts`, `grounding.ts`, `moderation.ts` | The AI features and their guards |
 | `src/client` | Landing page, match centre, offline worker |
@@ -103,10 +97,10 @@ Errors are `{ "error": "..." }`: 400 bad input, 401 not logged in, 403 not allow
 | `POST /api/auth/signup`, `/login` | `{ token, user }`. Send `Authorization: Bearer <token>` |
 | `GET /api/matches`, `/api/matches/:id`, `/:id/scorecard` | List, full snapshot, scorecard |
 | `GET /api/matches/:id/balls?since=` | Every ball after `since` |
-| `WS /ws?matchId=&since=` | Missed balls first, then live. Without `since`, live only |
+| `WS /ws?matchId=&since=&side=` | Missed balls first, then live. Without `since`, live only. `side` is `a` or `b`, the team you support. Fans can send `side a` or `cheer 0` to `cheer 4` |
 | `POST /api/matches/:id/predictions` | `{ innings, over, bucket }`. Overs count from 1. Only the next over is open; `GET /api/matches` shows it as `openOver` |
 | `GET /api/matches/:id/leaderboard` | |
-| `POST /api/matches/:id/chat` | 5 messages per 10 s |
+| `POST /api/matches/:id/chat` | `{ text, side }`, `side` optional. 5 messages per 10 s |
 | `POST /api/matches/:id/ask` | `{ answer, answered, query, asOfSeq }` |
 | `POST /api/speak` | Reads out an answer this server wrote |
 | `POST /api/matches/:id/simulate` | Admin only. `{ balls }`, 1 to 30 |

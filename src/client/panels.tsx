@@ -4,7 +4,6 @@ import type { Bucket, ChatMessage, Innings } from '../shared/types.ts';
 import { api, ApiError, signedIn, useSession } from './api.ts';
 import { kindOf } from './Board.tsx';
 import { Icon } from './icons.tsx';
-import { OverChart } from './OverChart.tsx';
 import type { LiveMatch } from './useMatch.ts';
 import { hush, readyVoice, type Say, say } from './voice.ts';
 
@@ -53,7 +52,6 @@ export function Predict({ match, id, needLogin }: { match: LiveMatch; id: string
 
   return (
     <Page title={`Call over ${open.over}${newInnings ? (open.innings === 2 ? ' of the chase' : ' of the next match') : ''}`} className="predict">
-      {now && <OverChart inn={now} calling={newInnings ? undefined : open.over} />}
       <div className="buckets" role="group" aria-label={`Runs in over ${open.over}`}>
         {BUCKETS.map((b) => (
           <button key={b} disabled={busy || !!picked || match.status !== 'live'} aria-pressed={picked?.bucket === b} onClick={() => void pick(b)}>
@@ -157,34 +155,56 @@ function InningsCard({ inn }: { inn: Innings }) {
   );
 }
 
+/** Wickets and sixes appear among the messages, so the talk makes sense later. */
+const moments = (match: LiveMatch) => (match.data?.balls ?? []).filter((b) => b.wicket || b.runsBat === 6).slice(-6).map((b) => ({
+  type: 'moment' as const, id: b.seq, ts: b.ts, kind: b.wicket ? 'wicket' : 'boundary',
+  text: b.wicket ? `${b.wicket.player} is out. ${b.score.runs}/${b.score.wickets}` : `${b.batter} hits a six. ${b.score.runs}/${b.score.wickets}`,
+}));
+
 export function Chat({ match, id, needLogin }: { match: LiveMatch; id: string; needLogin: NeedLogin }) {
   const session = useSession();
   const [text, setText] = useState('');
   const [error, setError] = useState('');
+  const [behind, setBehind] = useState(false);
   const queue = useRef(Promise.resolve());
   const list = useRef<HTMLOListElement>(null);
   const pinned = useRef(true);
-  const chat = match.data?.chat ?? [];
-  useEffect(() => { if (pinned.current && list.current) list.current.scrollTop = list.current.scrollHeight; }, [chat.length]);
+  const { side, data } = match;
+  const chat = data?.chat ?? [];
+  const rows = [...chat, ...moments(match)].sort((a, b) => a.ts - b.ts);
+  const newest = rows.at(-1)?.ts;
+  const teams = { a: data?.match.teamA.split(' ')[0], b: data?.match.teamB.split(' ')[0] };
+  const toEnd = () => { list.current!.scrollTop = list.current!.scrollHeight; };
+  useEffect(() => { if (pinned.current) toEnd(); else setBehind(true); }, [newest]);
+  // Opening the tab, or the keyboard, changes the height: stay at the newest message.
+  useEffect(() => { const o = new ResizeObserver(() => { if (pinned.current) toEnd(); }); o.observe(list.current!); return () => o.disconnect(); }, []);
 
   // The box empties at once and messages go out in turn, so nobody loses what they type while one is sending.
-  const send = (message = text) => {
+  const send = (message: string, typed = true) => {
     if (!message.trim()) return;
-    if (!signedIn()) return needLogin(() => send(message));
-    setText('');
+    if (!signedIn()) return needLogin(() => send(message, typed));
+    if (typed) setText('');
     setError('');
+    pinned.current = true;
     queue.current = queue.current.then(async () => {
-      try { match.addChat((await api<{ message: ChatMessage }>('POST', `/api/matches/${id}/chat`, { text: message })).message); }
-      catch (e) { setError(errorText(e)); setText((now) => now || message); }
+      try { match.addChat((await api<{ message: ChatMessage }>('POST', `/api/matches/${id}/chat`, { text: message, side })).message); }
+      catch (e) { setError(errorText(e)); if (typed) setText((now) => now || message); }
     });
   };
+  const quick = ['What a shot!', side ? `Come on ${teams[side]}!` : 'Come on!', 'Big over coming', 'Need a wicket here'];
   return (
-    <Page title="Fan chat" className="chat">
-      <ol ref={list} tabIndex={0} aria-label="Messages" onScroll={(e) => { const l = e.currentTarget; pinned.current = l.scrollHeight - l.scrollTop - l.clientHeight < 40; }}>
-        {chat.length === 0 && <li className="empty">Quiet in the stands. Say something about that last ball.</li>}
-        {chat.map((m) => <li key={m.id} className={m.userId === session?.user.id ? 'me' : ''}><b>{m.name}</b> {m.text}</li>)}
-      </ol>
-      <form onSubmit={(e) => { e.preventDefault(); send(); }}>
+    <Page title="Fan room" className="chat" extra={match.crowd && <small>{match.crowd.watching} here now</small>}>
+      <div className="chat-window">
+        <ol ref={list} tabIndex={0} aria-label="Messages" onScroll={(e) => { const l = e.currentTarget; pinned.current = l.scrollHeight - l.scrollTop - l.clientHeight < 40; if (pinned.current) setBehind(false); }}>
+          {rows.map((m) => m.type === 'moment'
+            ? <li key={`b${m.id}`} className="moment" data-kind={m.kind}>{m.text}</li>
+            : <li key={m.id} className={`message${m.userId === session?.user.id ? ' me' : ''}`} data-side={m.side ?? undefined}><p className="from"><b>{m.name}</b>{m.side && <span className="tag">{teams[m.side]}</span>}</p><p>{m.text}</p></li>)}
+          {chat.length === 0 && <li className="empty">Nobody has said anything yet. Tap a line below to start.</li>}
+        </ol>
+        {behind && <button className="newer" onClick={toEnd}>New messages</button>}
+      </div>
+      <ul className="quick" aria-label="Say it in one tap">{quick.map((q) => <li key={q}><button type="button" className="pill" onClick={() => send(q, false)}>{q}</button></li>)}</ul>
+      <form onSubmit={(e) => { e.preventDefault(); send(text); }}>
         <label className="sr" htmlFor="chat">Message</label>
         <input id="chat" value={text} maxLength={280} autoComplete="off" placeholder="Say something" enterKeyHint="send" aria-invalid={!!error} aria-describedby="chat-error" onChange={(e) => setText(e.target.value)} />
         <button className="round" aria-label="Send"><Icon name="up" /></button>

@@ -28,6 +28,14 @@ One scoring engine, [`src/shared/scoring.ts`](src/shared/scoring.ts), turns ball
 
 A fan reconnects with the last `seq` they saw. The hub sends the missed balls from memory, or from Postgres if they were away longer, and holds live balls back until the fan has caught up. The last replayed ball and the switch to live happen in one turn of the event loop, so nothing can slip in between. More in [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md).
 
+## The crowd
+
+Each instance counts its own connected fans and their sides, and writes the count to Redis every second. Every instance adds those up, so all fans see the same totals. An instance that goes quiet for ten seconds is dropped from the sum. Emoji taps are collected and sent out as one message every 0.4 seconds, so a thousand fans cheering a six does not mean a thousand messages to everyone. Neither is stored in Postgres: if Redis restarts, the counts are right again a second later and only today's emoji totals are lost.
+
+## Win chance
+
+[`src/shared/chance.ts`](src/shared/chance.ts) works backwards from the end of the innings through every combination of balls left, wickets left and runs, using the same odds the demo bowls with. So it is exact for the demo match. A real match would need odds measured from real matches. A test plays out matches and checks that a 70% chance wins about 70% of the time.
+
 ## Data model
 
 ```mermaid
