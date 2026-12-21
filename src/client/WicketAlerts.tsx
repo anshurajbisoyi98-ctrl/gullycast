@@ -7,11 +7,13 @@ const onIphone = /iPhone|iPad/.test(navigator.userAgent);
 export function WicketAlerts({ id, needLogin }: { id: string; needLogin: (then: () => void) => void }) {
   const [on, setOn] = useState(false);
   const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
   useEffect(() => { if (supported) void navigator.serviceWorker.ready.then((r) => r.pushManager.getSubscription()).then((s) => setOn(!!s)); }, []);
   if (!supported) return onIphone ? <p className="hint">For wicket alerts on iPhone, add Gullycast to your Home Screen and open it from there.</p> : null;
 
   const toggle = async () => {
     setNote('');
+    setBusy(true);
     try {
       const reg = await navigator.serviceWorker.ready;
       const existing = await reg.pushManager.getSubscription();
@@ -25,7 +27,8 @@ export function WicketAlerts({ id, needLogin }: { id: string; needLogin: (then: 
       const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
       await api('POST', `/api/matches/${id}/push`, sub.toJSON());
       setOn(true);
-    } catch (e) { setNote(e instanceof ApiError ? e.message : 'This browser would not turn alerts on.'); }
+    } catch (e) { setNote(e instanceof ApiError ? e.message : 'This browser would not turn alerts on. Try again in a minute.'); }
+    finally { setBusy(false); }
   };
-  return <div className="alerts"><button className="plain" aria-pressed={on} onClick={() => (signedIn() ? void toggle() : needLogin(() => void toggle()))}>{on ? 'Wicket alerts are on' : 'Alert me on wickets'}</button>{note && <p className="error" role="status">{note}</p>}</div>;
+  return <div className="alerts"><button className="plain" aria-pressed={on} disabled={busy} onClick={() => (signedIn() ? void toggle() : needLogin(() => void toggle()))}>{busy ? 'One moment…' : on ? 'Wicket alerts are on' : 'Alert me on wickets'}</button>{note && <p className="error" role="status">{note}</p>}</div>;
 }

@@ -198,9 +198,11 @@ export function Ask({ id, needLogin }: { id: string; needLogin: NeedLogin }) {
   const listen = () => {
     const r = new Recognition!();
     r.lang = 'en-IN';
-    r.onresult = (e) => { const said = e.results[0][0].transcript; setQuestion(said); void ask(said, true); };
-    r.onerror = (e) => setError(e.error === 'not-allowed' ? 'Allow the microphone in your browser settings, or type your question.' : 'We didn’t catch that. Try again, or type it.');
-    r.onend = () => setListening(false);
+    let done = false;
+    r.onresult = (e) => { done = true; const said = e.results[0][0].transcript; setQuestion(said); void ask(said, true); };
+    r.onerror = (e) => { done = true; setError(e.error === 'not-allowed' ? 'Allow the microphone in your browser settings, or type your question.' : 'We didn’t catch that. Try again, or type it.'); };
+    // Some browsers just stop when they hear nothing.
+    r.onend = () => { setListening(false); if (!done) setError('We didn’t hear anything. Try again, or type it.'); };
     setError('');
     setListening(true);
     r.start();

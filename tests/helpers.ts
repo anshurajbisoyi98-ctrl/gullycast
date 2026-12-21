@@ -15,7 +15,7 @@ export interface Instance { url: string; process: ChildProcess; stop: (signal?: 
 
 export async function startInstance(port: number, env: Record<string, string> = {}): Promise<Instance> {
   const child = spawn(process.execPath, ['src/server/index.ts'], {
-    env: { ...process.env, PORT: String(port), DATABASE_URL: db(), REDIS_URL: redisUrl(), SIMULATE: 'off', ADMIN_EMAIL: ADMIN.email, ADMIN_PASSWORD: ADMIN.password, LLM_API_KEY: '', ...env },
+    env: { ...process.env, PORT: String(port), DATABASE_URL: db(), REDIS_URL: redisUrl(), SIMULATE: 'off', ADMIN_EMAIL: ADMIN.email, ADMIN_PASSWORD: ADMIN.password, LLM_API_KEY: '', NVIDIA_API_KEY: '', GROQ_API_KEY: '', GEMINI_API_KEY: '', LLM_ORDER: '', ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let log = '';
@@ -116,7 +116,8 @@ export async function fakeModel(port: number) {
     const data = JSON.parse(user);
     const lies = state.mode === 'lies';
     let out: unknown;
-    if (system.includes('commentator')) {
+    if (data.ball) out = { lines: lies ? ['{batter} hits his 99th century', '{batter} flicks it over mid-wicket', 'Bradman watches on'] : data.out ? ['{out} is out!', 'Gone, {out} is out.', 'Out! {out} departs.'] : ['{batter} against {bowler}, take one.', '{bowler} to {batter}, and on we go.', '{batter} meets {bowler} again.'] };
+    else if (system.includes('live cricket commentary')) {
       out = lies ? { line: `${data.batter} reaches his 99th century at 158 kph!` }
         : { line: data.wicket ? `Huge moment, ${data.wicket.player} is out!` : `${data.batter} faces up to ${data.bowler} and they carry on.` };
     } else if (system.includes('moderate')) out = { abusive: /meanword/.test(data.message) };
@@ -125,5 +126,5 @@ export async function fakeModel(port: number) {
     res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(out) } }] }));
   });
   await new Promise<void>((r) => server.listen(port, '127.0.0.1', r));
-  return { state, env: { LLM_API_KEY: 'test', LLM_BASE_URL: `http://127.0.0.1:${port}` }, close: () => { server.closeAllConnections(); server.close(); } };
+  return { state, env: { LLM_API_KEY: 'test', LLM_BASE_URL: `http://127.0.0.1:${port}`, LLM_MODEL: 'fake' }, close: () => { server.closeAllConnections(); server.close(); } };
 }

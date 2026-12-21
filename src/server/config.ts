@@ -1,4 +1,19 @@
 const env = process.env;
+
+export interface Provider { name: string; key: string; baseUrl: string; model: string; extra?: object }
+
+/** Every provider that has a key, in the order they are tried. All speak the OpenAI format. */
+function providers(): Provider[] {
+  const known: Record<string, Provider> = {
+    custom: { name: 'custom', key: env.LLM_API_KEY ?? '', baseUrl: (env.LLM_BASE_URL ?? '').replace(/\/$/, ''), model: env.LLM_MODEL ?? '' },
+    groq: { name: 'groq', key: env.GROQ_API_KEY ?? '', baseUrl: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-120b', extra: { reasoning_effort: 'low' } },
+    // Groq counts each model's daily limit separately, so a second one doubles what a free key can do.
+    groq2: { name: 'groq2', key: env.GROQ_API_KEY ?? '', baseUrl: 'https://api.groq.com/openai/v1', model: 'qwen/qwen3.8-27b', extra: { reasoning_effort: 'none' } },
+    gemini: { name: 'gemini', key: env.GEMINI_API_KEY ?? '', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-3.5-flash-lite' },
+  };
+  return (env.LLM_ORDER || 'custom,groq,groq2,gemini').split(',').map((n) => known[n.trim()]).filter((p) => p?.key);
+}
+
 export const config = {
   port: Number(env.PORT ?? 3000),
   databaseUrl: env.DATABASE_URL ?? 'postgres://gully@127.0.0.1:5544/gully',
@@ -10,11 +25,5 @@ export const config = {
   tickMs: Number(env.TICK_MS ?? 2400),
   simulate: env.SIMULATE !== 'off',
   retentionHours: Number(env.BALL_RETENTION_HOURS ?? 24),
-  llm: {
-    // Any OpenAI-compatible endpoint: Gemini, Groq, OpenRouter...
-    key: env.LLM_API_KEY ?? '',
-    baseUrl: (env.LLM_BASE_URL ?? 'https://generativelanguage.googleapis.com/v1beta/openai').replace(/\/$/, ''),
-    model: env.LLM_MODEL ?? 'gemini-3.1-flash-lite',
-    dailyCalls: Number(env.LLM_DAILY_CALLS ?? 20000),
-  },
+  llm: { providers: providers(), dailyCalls: Number(env.LLM_DAILY_CALLS ?? 20000) },
 };

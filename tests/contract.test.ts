@@ -277,30 +277,34 @@ describe('chat', () => {
 describe('AI', () => {
   const ask = async (question: string, token: string) => (await call('POST', '/api/matches/demo/ask', { question }, token)).json;
 
-  test('commentary arrives after the ball and is stored with it', async () => {
+  test('balls leave with AI lines, and big moments get one of their own', async () => {
     model.state.mode = 'good';
     const f = new Fan(b.url);
     await f.open();
-    const [x] = await bowl();
-    await until(() => f.events.some((e) => e.type === 'commentary' && e.seq === x.seq));
-    const [stored] = (await call('GET', `/api/matches/demo/balls?since=${x.seq - 1}`)).json.balls;
-    expect(stored.commentaryBy).toBe('ai');
-    expect(f.balls[0].seq).toBe(x.seq);
+    for (let i = 0; i < 12; i++) { await bowl(3); await sleep(60); } // the stock fills one kind of ball at a time
+    const later = await bowl(30);
+    expect(later.filter((x) => x.commentaryBy === 'ai').length).toBeGreaterThan(15);
+    await until(() => f.events.some((e) => e.type === 'commentary'));
+    const own = f.events.find((e) => e.type === 'commentary')!;
+    const [stored] = (await call('GET', `/api/matches/demo/balls?since=${(own.seq as number) - 1}`)).json.balls;
+    expect(stored).toMatchObject({ commentary: own.text, commentaryBy: 'ai' });
+    expect(stored.wicket || stored.runsBat >= 4 || f.balls.find((x) => x.seq === own.seq)!.commentaryBy === 'template').toBeTruthy();
     f.close();
   });
 
-  test('a model that invents statistics never reaches a fan', async () => {
+  test('a model that invents statistics or shots never reaches a fan', async () => {
     model.state.mode = 'lies';
     const f = new Fan(a.url);
     await f.open();
     const calls = model.state.calls;
-    await bowl(10);
-    await until(() => model.state.calls >= calls + 10);
-    await sleep(200);
+    const seen: Ball[] = [];
+    for (let i = 0; i < 60 && model.state.calls < calls + 10; i++) { seen.push(...await bowl(10)); await sleep(20); }
+    expect(model.state.calls).toBeGreaterThanOrEqual(calls + 10);
+    await sleep(300);
     expect(f.events.filter((e) => e.type === 'commentary')).toHaveLength(0);
+    expect(seen.map((x) => x.commentary).join()).not.toMatch(/99|mid-wicket|Bradman/);
     const fan = await newFan(a.url);
-    const r = await ask('who is the leading run getter then', fan.token);
-    expect(JSON.stringify(r)).not.toContain('500');
+    expect(JSON.stringify(await ask('who is the leading run getter then', fan.token))).not.toContain('500');
     f.close();
   });
 

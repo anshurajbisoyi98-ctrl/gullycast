@@ -2,7 +2,7 @@ import type pg from 'pg';
 import { addBall, isLegal, newInnings, openAfter, oversText, runRate, scorecard } from '../shared/scoring.ts';
 import type { Ball, Delivery, Innings, Scorecard } from '../shared/types.ts';
 import { publish } from './bus.ts';
-import { commentate, templateLine } from './commentary.ts';
+import { commentate, loadStock, stockLine, templateLine } from './commentary.ts';
 import { config } from './config.ts';
 import { pool, query, transaction } from './db.ts';
 import { settlePredictions } from './predictions.ts';
@@ -104,6 +104,8 @@ export async function bowl(matchId: string, minGapMs = 0): Promise<Ball | null> 
     if (minGapMs && m.gap !== null && Number(m.gap) < minGapMs) return null;
     const before = await cardAt(c, matchId, m.last_seq);
     const ball = nextBall(before, [m.team_a, m.team_b], { matchId, seq: m.last_seq + 1, ts: Date.now() });
+    const line = stockLine(ball);
+    if (line) Object.assign(ball, { commentary: line, commentaryBy: 'ai' });
     const base = ball.cycle === before.cycle ? structuredClone(before) : { cycle: ball.cycle, innings: [], result: null };
     const card = addBall(base, ball);
     const inn = card.innings.at(-1)!;
@@ -171,6 +173,7 @@ export function startSimulator(matchId: string) {
   };
 
   const loop = (async () => {
+    await loadStock().catch((e) => console.error('stock:', e.message));
     while (!stopped) {
       try {
         if (!lock) await elect();

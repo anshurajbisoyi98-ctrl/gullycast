@@ -19,6 +19,7 @@ test('grounding rejects numbers and names that are not in the facts', () => {
   expect(grounded('Kelkar leans into it and Thangavel watches it race away for four.', facts)).toBe(true);
   expect(grounded('Kelkar brings up his 50 with a boundary.', facts)).toBe(false);
   expect(grounded('Kelkar brings up his fifty in style.', facts)).toBe(false);
+  expect(grounded('Kelkar takes four from the third over.', facts)).toBe(false);
   expect(grounded('Bapat drives it for four.', facts)).toBe(false);
   expect(grounded('A shot worthy of Tendulkar, straight down the ground.', facts)).toBe(false);
 });
@@ -26,7 +27,9 @@ test('grounding rejects numbers and names that are not in the facts', () => {
 test('commentary must describe the ball that was bowled', () => {
   expect(matchesEvent('Smashed for six!', ball())).toBe(false);
   expect(matchesEvent('Bowled him!', ball())).toBe(false);
-  expect(matchesEvent('Driven for four.', ball())).toBe(true);
+  expect(matchesEvent('And that is four.', ball())).toBe(true);
+  expect(matchesEvent('Kelkar smashes it over mid-wicket for four!', ball())).toBe(false);
+  expect(matchesEvent('A full toss, and that is four.', ball())).toBe(false);
   expect(matchesEvent('What a lovely stroke.', ball({ runsBat: 0, wicket: { kind: 'bowled', player: 'Arnav Kelkar' } }))).toBe(false);
 });
 
