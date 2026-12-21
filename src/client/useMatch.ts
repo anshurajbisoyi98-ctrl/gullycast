@@ -1,0 +1,130 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { openAfter, scorecard } from '../shared/scoring.ts';
+import type { Ball, ChatMessage, InningsSummary, LeaderRow, MatchInfo } from '../shared/types.ts';
+
+interface Snapshot { match: MatchInfo & { previousResult: string | null }; balls: Ball[]; summary: InningsSummary | null; leaderboard: LeaderRow[]; chat: ChatMessage[] }
+export type Status = 'loading' | 'live' | 'reconnecting' | 'offline' | 'paused' | 'failed' | 'missing';
+
+const SILENCE = 9000; // a ball is due every 2.4 s, so this much quiet means a dead socket
+
+export function useMatch(id: string) {
+  const [data, setData] = useState<Snapshot | null>(null);
+  const [status, setStatus] = useState<Status>('loading');
+  const [lastAt, setLastAt] = useState(0);
+  const last = useRef(0);
+  const control = useRef({ pause: () => {}, resume: () => {} });
+
+  useEffect(() => {
+    let ws: WebSocket | null = null;
+    let timer = 0;
+    let quiet = 0;
+    let attempt = 0;
+    let stopped = false;
+    let paused = false;
+    let loaded = false;
+
+    const retry = () => {
+      if (stopped || paused) return;
+      clearTimeout(timer);
+      setStatus(navigator.onLine ? (loaded ? 'reconnecting' : attempt > 2 ? 'failed' : 'loading') : loaded ? 'offline' : 'failed');
+      // Backoff with full jitter, so a restart does not bring every fan back in the same instant.
+      const wait = Math.random() * Math.min(15_000, 500 * 2 ** attempt++);
+      timer = window.setTimeout(loaded ? connect : load, 100 + wait);
+    };
+
+    const load = async () => {
+      try {
+        const res = await fetch(`/api/matches/${id}`);
+        if (res.status === 404) return setStatus('missing');
+        if (!res.ok) throw new Error(String(res.status));
+        const snap: Snapshot = await res.json();
+        if (stopped) return;
+        last.current = snap.balls.at(-1)?.seq ?? snap.match.lastSeq;
+        loaded = true;
+        setData(snap);
+        setLastAt(snap.balls.at(-1)?.ts ?? 0);
+        connect();
+      } catch { retry(); }
+    };
+
+    const listenForSilence = () => {
+      clearTimeout(quiet);
+      quiet = window.setTimeout(() => ws?.close(), SILENCE);
+    };
+
+    function connect() {
+      if (stopped || paused) return;
+      const socket = new WebSocket(`${location.origin.replace('http', 'ws')}/ws?matchId=${id}&since=${last.current}`);
+      ws = socket;
+      listenForSilence();
+      socket.onmessage = (m) => {
+        if (ws !== socket) return;
+        listenForSilence();
+        const e = JSON.parse(m.data);
+        if (e.type === 'hello') {
+          if (e.lastSeq < last.current) { loaded = false; socket.close(); return; } // the server started afresh
+          attempt = 0;
+          setStatus('live');
+        } else if (e.type === 'ball') {
+          const ball = e as Ball;
+          if (ball.seq <= last.current) return;
+          if (ball.seq !== last.current + 1) return socket.close(); // a gap: come back and ask for it
+          last.current = ball.seq;
+          setLastAt(Date.now());
+          setData((d) => d && { ...d, balls: d.balls.length && d.balls.at(-1)!.cycle === ball.cycle ? [...d.balls, ball] : [ball] });
+        } else setData((d) => d && merge(d, e));
+      };
+      socket.onclose = () => { if (ws === socket) { ws = null; clearTimeout(quiet); retry(); } };
+    }
+
+    const wake = () => { if (!ws && !paused && !stopped) { attempt = 0; clearTimeout(timer); void (loaded ? connect() : load()); } };
+    const offline = () => ws?.close();
+    const visible = () => { if (document.visibilityState === 'visible') wake(); };
+    control.current = {
+      pause: () => { paused = true; clearTimeout(timer); const s = ws; ws = null; s?.close(); setStatus('paused'); },
+      resume: () => { paused = false; setStatus('reconnecting'); wake(); },
+    };
+    addEventListener('online', wake);
+    addEventListener('offline', offline);
+    document.addEventListener('visibilitychange', visible);
+    void load();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      clearTimeout(quiet);
+      removeEventListener('online', wake);
+      removeEventListener('offline', offline);
+      document.removeEventListener('visibilitychange', visible);
+      ws?.close();
+    };
+  }, [id]);
+
+  // Keep a copy for when there is no network. It is written from what we already hold, so it costs the server nothing.
+  const savedAt = useRef(0);
+  useEffect(() => {
+    if (!data?.balls.length || !('caches' in window) || Date.now() - savedAt.current < 5000) return;
+    savedAt.current = Date.now();
+    void caches.open('scorecards').then((c) => c.put(`/api/matches/${id}`, Response.json(data))).catch(() => {});
+  }, [data, id]);
+
+  const balls = data?.balls;
+  const card = useMemo(() => scorecard(balls ?? []), [balls]);
+  const lastBall = balls?.at(-1);
+  const open = lastBall ? openAfter(card, lastBall.over) : data ? { cycle: 1, ...data.match.openOver } : null;
+  const addChat = useCallback((m: ChatMessage) => setData((d) => d && merge(d, m)), []);
+  return { data, card, open, lastBall, lastAt, status, addChat, pause: () => control.current.pause(), resume: () => control.current.resume() };
+}
+export type LiveMatch = ReturnType<typeof useMatch>;
+
+type Event = ChatMessage | InningsSummary | { type: 'chat_removed'; id: number } | { type: 'leaderboard'; leaderboard: LeaderRow[] } | { type: 'commentary'; seq: number; text: string; by: 'ai' };
+
+function merge(d: Snapshot, e: Event): Snapshot {
+  switch (e.type) {
+    case 'chat': return d.chat.some((c) => c.id === e.id) ? d : { ...d, chat: [...d.chat, e].slice(-200) };
+    case 'chat_removed': return { ...d, chat: d.chat.filter((c) => c.id !== e.id) };
+    case 'leaderboard': return { ...d, leaderboard: e.leaderboard };
+    case 'summary': return { ...d, summary: e };
+    case 'commentary': return { ...d, balls: d.balls.map((b) => (b.seq === e.seq ? { ...b, commentary: e.text, commentaryBy: e.by } : b)) };
+    default: return d;
+  }
+}

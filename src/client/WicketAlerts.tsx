@@ -1,0 +1,31 @@
+import { useEffect, useState } from 'react';
+import { api, ApiError, signedIn } from './api.ts';
+
+const supported = 'serviceWorker' in navigator && 'PushManager' in window;
+const onIphone = /iPhone|iPad/.test(navigator.userAgent);
+
+export function WicketAlerts({ id, needLogin }: { id: string; needLogin: (then: () => void) => void }) {
+  const [on, setOn] = useState(false);
+  const [note, setNote] = useState('');
+  useEffect(() => { if (supported) void navigator.serviceWorker.ready.then((r) => r.pushManager.getSubscription()).then((s) => setOn(!!s)); }, []);
+  if (!supported) return onIphone ? <p className="hint">For wicket alerts on iPhone, add Gullycast to your Home Screen and open it from there.</p> : null;
+
+  const toggle = async () => {
+    setNote('');
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const existing = await reg.pushManager.getSubscription();
+      if (existing) {
+        await api('DELETE', `/api/matches/${id}/push`, { endpoint: existing.endpoint });
+        await existing.unsubscribe();
+        return setOn(false);
+      }
+      if ((await Notification.requestPermission()) !== 'granted') return setNote('Notifications are blocked. Allow them in your browser settings, then try again.');
+      const { key } = await api<{ key: string }>('GET', '/api/push/key');
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+      await api('POST', `/api/matches/${id}/push`, sub.toJSON());
+      setOn(true);
+    } catch (e) { setNote(e instanceof ApiError ? e.message : 'This browser would not turn alerts on.'); }
+  };
+  return <div className="alerts"><button className="plain" aria-pressed={on} onClick={() => (signedIn() ? void toggle() : needLogin(() => void toggle()))}>{on ? 'Wicket alerts are on' : 'Alert me on wickets'}</button>{note && <p className="error" role="status">{note}</p>}</div>;
+}

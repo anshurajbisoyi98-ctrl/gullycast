@@ -1,0 +1,225 @@
+import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { BUCKETS, notation, oversText, runRate } from '../shared/scoring.ts';
+import type { Bucket, ChatMessage, Innings } from '../shared/types.ts';
+import { api, ApiError, signedIn, useSession } from './api.ts';
+import { kindOf } from './Board.tsx';
+import type { LiveMatch } from './useMatch.ts';
+
+export function Page({ title, children, extra, className = '' }: { title: string; children: ReactNode; extra?: ReactNode; className?: string }) {
+  return <section className={`page ${className}`} aria-label={title}><header><h2>{title}</h2>{extra}</header>{children}</section>;
+}
+type NeedLogin = (then: () => void) => void;
+const message = (e: unknown) => (e instanceof ApiError ? e.message : 'Something went wrong. Try again.');
+
+interface Mine { cycle: number; innings: number; over: number; bucket: Bucket; points: number | null; overRuns: number | null; status: 'scored' | 'void' | 'pending' }
+
+export function Predict({ match, id, needLogin }: { match: LiveMatch; id: string; needLogin: NeedLogin }) {
+  const session = useSession();
+  const { open, card, data } = match;
+  const [mine, setMine] = useState<Mine[]>([]);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const board = data?.leaderboard;
+
+  const refresh = useCallback(() => api<{ predictions: Mine[] }>('GET', `/api/matches/${id}/predictions/me`).then((r) => setMine(r.predictions), () => {}), [id]);
+  useEffect(() => { if (session) void refresh(); else setMine([]); }, [session, board, refresh]);
+  const overKey = open && `${open.cycle}.${open.innings}.${open.over}`;
+  useEffect(() => setError(''), [overKey]);
+  if (!open) return null;
+
+  const picked = mine.find((m) => m.cycle === open.cycle && m.innings === open.innings && m.over === open.over);
+  const latest = mine.find((m) => m.status === 'scored');
+  const waiting = mine.find((m) => m.status === 'pending' && m !== picked);
+  const pick = async (bucket: Bucket) => {
+    if (!signedIn()) return needLogin(() => void pick(bucket));
+    setBusy(true);
+    setError('');
+    try { await api('POST', `/api/matches/${id}/predictions`, { innings: open.innings, over: open.over, bucket }); await refresh(); }
+    catch (e) { setError(message(e)); }
+    setBusy(false);
+  };
+  const newInnings = open.innings !== card.innings.at(-1)?.number || open.cycle !== card.cycle;
+
+  return (
+    <Page title={`Call over ${open.over}${newInnings ? (open.innings === 2 ? ' of the chase' : ' of the next match') : ''}`} className="predict">
+      <div className="buckets" role="group" aria-label={`Runs in over ${open.over}`}>
+        {BUCKETS.map((b) => (
+          <button key={b} disabled={busy || !!picked || match.status !== 'live'} aria-pressed={picked?.bucket === b} onClick={() => void pick(b)}>
+            <b>{b.replace('-', '–')}</b> runs
+          </button>
+        ))}
+      </div>
+      <p className="hint" role="status">
+        {error ? <span className="error">{error}</span>
+          : picked ? `You’re in. Locked at ${picked.bucket.replace('-', '–')} for over ${picked.over}.`
+          : 'Locks when the over starts. 10 points if you’re right, 3 if you’re one box out.'}
+      </p>
+      {waiting && <p className="hint">Riding on this over: {waiting.bucket.replace('-', '–')} for over {waiting.over}.</p>}
+      {latest && <p className="hint">Over {latest.over} went for {latest.overRuns}. You called {latest.bucket.replace('-', '–')}: <b>{latest.points} points</b>.</p>}
+    </Page>
+  );
+}
+
+export function Leaders({ match }: { match: LiveMatch }) {
+  const session = useSession();
+  const rows = match.data?.leaderboard ?? [];
+  return (
+    <Page title="Leaderboard">
+      {rows.length === 0 ? <p className="empty">Nobody has called an over yet. Call the next one and you’ll lead.</p> : (
+        <table>
+          <thead><tr><th scope="col">Rank</th><th scope="col">Fan</th><th scope="col">Spot on</th><th scope="col">Points</th></tr></thead>
+          <tbody>{rows.slice(0, 20).map((r) => (
+            <tr key={r.userId} className={r.userId === session?.user.id ? 'me' : ''}><td>{r.rank}</td><td>{r.name}{r.userId === session?.user.id && ' (you)'}</td><td>{r.correct} of {r.predictions}</td><td><b>{r.points}</b></td></tr>
+          ))}</tbody>
+        </table>
+      )}
+      <p className="hint">Points are for pride. There are no prizes, and it never costs anything.</p>
+    </Page>
+  );
+}
+
+export function Feed({ match }: { match: LiveMatch }) {
+  const [show, setShow] = useState(24);
+  const balls = match.data?.balls ?? [];
+  const recent = balls.slice(-show).reverse();
+  const summary = match.data?.summary;
+  return (
+    <Page title="Ball by ball">
+      {summary && (
+        <div className="summary">
+          <h3>{summary.innings === 1 ? 'First innings' : 'Last match'}: {summary.headline}</h3>
+          <ul>{summary.highlights.map((h) => <li key={h}>{h}</li>)}</ul>
+        </div>
+      )}
+      {recent.length === 0 && <p className="empty">The players are walking out. The first ball is seconds away.</p>}
+      <ol className="feed">
+        {recent.map((b) => (
+          <li key={b.seq} data-kind={kindOf(notation(b))}>
+            <span className="where">{b.over - 1}.{b.ball}</span>
+            <b className="mark">{notation(b)}</b>
+            <p><span>{b.bowler} to {b.batter}{b.freeHit && ', free hit'}</span>{b.commentary}</p>
+          </li>
+        ))}
+      </ol>
+      {balls.length > show && <button className="plain" onClick={() => setShow(show + 48)}>Show earlier balls</button>}
+    </Page>
+  );
+}
+
+export function Card({ match }: { match: LiveMatch }) {
+  return (
+    <Page title="Scorecard">
+      {match.card.innings.length === 0 && <p className="empty">The scorecard starts with the first ball.</p>}
+      {match.card.innings.toReversed().map((inn) => <InningsCard key={inn.number} inn={inn} />)}
+    </Page>
+  );
+}
+
+function InningsCard({ inn }: { inn: Innings }) {
+  const extras = Object.values(inn.extras).reduce((a, b) => a + b, 0);
+  return (
+    <div className="innings">
+      <h3>{inn.battingTeam} <b>{inn.runs}/{inn.wickets}</b> <small>({oversText(inn.legalBalls)} overs)</small></h3>
+      <table>
+        <thead><tr><th scope="col">Batter</th><th scope="col"><abbr title="Runs">R</abbr></th><th scope="col"><abbr title="Balls">B</abbr></th><th scope="col">4s</th><th scope="col">6s</th></tr></thead>
+        <tbody>{inn.batters.map((b) => <tr key={b.name}><th scope="row">{b.name}<small>{b.out ?? 'not out'}</small></th><td><b>{b.runs}</b></td><td>{b.balls}</td><td>{b.fours}</td><td>{b.sixes}</td></tr>)}</tbody>
+      </table>
+      <p className="hint">Extras {extras}: {inn.extras.wide} wide, {inn.extras.noball} no-ball, {inn.extras.bye} bye, {inn.extras.legbye} leg-bye</p>
+      <table>
+        <thead><tr><th scope="col">Bowler</th><th scope="col"><abbr title="Overs">O</abbr></th><th scope="col"><abbr title="Runs">R</abbr></th><th scope="col"><abbr title="Wickets">W</abbr></th><th scope="col"><abbr title="Economy">Econ</abbr></th></tr></thead>
+        <tbody>{inn.bowlers.map((b) => <tr key={b.name}><th scope="row">{b.name}</th><td>{oversText(b.legalBalls)}</td><td>{b.runs}</td><td><b>{b.wickets}</b></td><td>{runRate(b.runs, b.legalBalls).toFixed(1)}</td></tr>)}</tbody>
+      </table>
+    </div>
+  );
+}
+
+export function Chat({ match, id, needLogin }: { match: LiveMatch; id: string; needLogin: NeedLogin }) {
+  const session = useSession();
+  const [text, setText] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const list = useRef<HTMLOListElement>(null);
+  const pinned = useRef(true);
+  const chat = match.data?.chat ?? [];
+  useEffect(() => { if (pinned.current && list.current) list.current.scrollTop = list.current.scrollHeight; }, [chat.length]);
+
+  const send = async () => {
+    if (!text.trim() || busy) return;
+    if (!signedIn()) return needLogin(() => void send());
+    setBusy(true);
+    setError('');
+    try {
+      const r = await api<{ message: ChatMessage }>('POST', `/api/matches/${id}/chat`, { text });
+      match.addChat(r.message);
+      setText('');
+    } catch (e) { setError(message(e)); }
+    setBusy(false);
+  };
+  return (
+    <Page title="Fan chat" className="chat">
+      <ol ref={list} tabIndex={0} aria-label="Messages" onScroll={(e) => { const l = e.currentTarget; pinned.current = l.scrollHeight - l.scrollTop - l.clientHeight < 40; }}>
+        {chat.length === 0 && <li className="empty">Quiet in the stands. Say something about that last ball.</li>}
+        {chat.map((m) => <li key={m.id} className={m.userId === session?.user.id ? 'me' : ''}><b>{m.name}</b> {m.text}</li>)}
+      </ol>
+      <form onSubmit={(e) => { e.preventDefault(); void send(); }}>
+        <label className="sr" htmlFor="chat">Message</label>
+        <input id="chat" value={text} maxLength={280} autoComplete="off" placeholder="Say something" enterKeyHint="send" aria-invalid={!!error} aria-describedby="chat-error" onChange={(e) => setText(e.target.value)} />
+        <button disabled={busy}>{busy ? 'Sending' : 'Send'}</button>
+      </form>
+      <p id="chat-error" className="error" role="status">{error}</p>
+    </Page>
+  );
+}
+
+interface Recogniser { lang: string; start(): void; abort(): void; onresult: (e: { results: { transcript: string }[][] }) => void; onerror: (e: { error: string }) => void; onend: () => void }
+const Speech = (globalThis as { SpeechRecognition?: new () => Recogniser; webkitSpeechRecognition?: new () => Recogniser });
+const Recognition = Speech.SpeechRecognition ?? Speech.webkitSpeechRecognition;
+const SUGGESTIONS = ['Who is the top scorer?', 'What happened in the last over?', 'Who has the best bowling figures?'];
+
+export function Ask({ id, needLogin }: { id: string; needLogin: NeedLogin }) {
+  const [question, setQuestion] = useState('');
+  const [log, setLog] = useState<{ q: string; a: string; ok: boolean }[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [error, setError] = useState('');
+
+  const ask = async (q: string, aloud = false) => {
+    if (!q.trim() || busy) return;
+    if (!signedIn()) return needLogin(() => void ask(q, aloud));
+    setBusy(true);
+    setError('');
+    try {
+      const r = await api<{ answer: string; answered: boolean }>('POST', `/api/matches/${id}/ask`, { question: q });
+      setLog((l) => [{ q, a: r.answer, ok: r.answered }, ...l].slice(0, 10));
+      setQuestion('');
+      if (aloud && 'speechSynthesis' in window) speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(r.answer), { lang: 'en-IN' }));
+    } catch (e) { setError(message(e)); }
+    setBusy(false);
+  };
+  const listen = () => {
+    const r = new Recognition!();
+    r.lang = 'en-IN';
+    r.onresult = (e) => { const said = e.results[0][0].transcript; setQuestion(said); void ask(said, true); };
+    r.onerror = (e) => setError(e.error === 'not-allowed' ? 'Allow the microphone in your browser settings, or type your question.' : 'We didn’t catch that. Try again, or type it.');
+    r.onend = () => setListening(false);
+    setError('');
+    setListening(true);
+    r.start();
+  };
+  return (
+    <Page title="Ask the match" className="ask">
+      <form onSubmit={(e: FormEvent) => { e.preventDefault(); void ask(question); }}>
+        <label className="sr" htmlFor="ask">Your question</label>
+        <input id="ask" value={question} maxLength={300} autoComplete="off" placeholder={listening ? 'Listening…' : 'Who is the top scorer?'} enterKeyHint="go" onChange={(e) => setQuestion(e.target.value)} />
+        {Recognition && <button type="button" className="plain" disabled={listening || busy} onClick={listen}>{listening ? 'Listening' : 'Speak'}</button>}
+        <button disabled={busy}>{busy ? 'Checking' : 'Ask'}</button>
+      </form>
+      <p className="error" role="status">{error}</p>
+      <div aria-live="polite">
+        {log.map((x, i) => <div key={log.length - i} className={`answer ${x.ok ? '' : 'refused'}`}><p className="q">{x.q}</p><p>{x.a}</p></div>)}
+      </div>
+      {log.length === 0 && <ul className="suggest">{SUGGESTIONS.map((s) => <li key={s}><button type="button" className="plain" onClick={() => void ask(s)}>{s}</button></li>)}</ul>}
+      <p className="hint">Every number is counted from the balls bowled. If the match data can’t answer, it says so.</p>
+    </Page>
+  );
+}
