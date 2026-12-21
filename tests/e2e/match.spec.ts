@@ -1,0 +1,122 @@
+import { type APIRequestContext, type Browser, expect, type Page, test } from '@playwright/test';
+import { oversText, runRate } from '../../src/shared/scoring.ts';
+import type { Ball, Innings } from '../../src/shared/types.ts';
+import { ADMIN } from '../helpers.ts';
+
+// Every test here moves the same match, so they take turns.
+test.describe.configure({ mode: 'serial' });
+let token = '';
+const bowl = async (request: APIRequestContext, balls = 1): Promise<Ball[]> => {
+  token ||= (await (await request.post('/api/auth/login', { data: ADMIN })).json()).token;
+  return (await (await request.post('/api/matches/demo/simulate', { data: { balls }, headers: { authorization: `Bearer ${token}` } })).json()).balls;
+};
+const fan = async (browser: Browser, name: string) => {
+  const page = await (await browser.newContext()).newPage();
+  await page.goto('/match/demo');
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await page.getByRole('textbox', { name: 'Name' }).fill(name);
+  await page.getByLabel('Email').fill(`f${Date.now()}${Math.random()}@test.local`);
+  await page.getByLabel('Password').fill('cover-drive');
+  await page.getByRole('button', { name: 'Sign up' }).click();
+  await expect(page.getByRole('button', { name: `Log out ${name}` })).toBeVisible();
+  return page;
+};
+const tab = (page: Page, name: string) => page.getByRole('navigation').getByRole('button', { name }).click();
+
+test('two whole matches: the screen always equals the server’s scorecard', async ({ page, request }) => {
+  test.setTimeout(90_000);
+  await bowl(request);
+  await page.goto('/match/demo');
+  await tab(page, 'Scorecard');
+  const seen = new Set<string>();
+  for (let step = 0; step < 120; step++) {
+    const last = (await bowl(request, 1 + (step * 7) % 13)).at(-1)!;
+    const card = await (await request.get('/api/matches/demo/scorecard')).json();
+    const inn: Innings = card.innings.at(-1);
+    await expect(page.locator('.board .sr')).toHaveText(`${inn.battingTeam} ${inn.runs} for ${inn.wickets} after ${oversText(inn.legalBalls)} overs. Run rate ${runRate(inn.runs, inn.legalBalls).toFixed(2)}.`);
+    await expect(page.locator('.last-ball span')).toHaveText(last.commentary);
+    const shown = await page.locator('.innings').first().locator('table').first().locator('tbody tr').evaluateAll((rows) => rows.map((r) => Array.from(r.children).slice(1).map((c) => Number(c.textContent))));
+    expect(shown).toEqual(inn.batters.map((b) => [b.runs, b.balls, b.fours, b.sixes]));
+    if (inn.target && !inn.complete) await expect(page.locator('.chase')).toHaveText(`Need ${inn.target - inn.runs} from ${120 - inn.legalBalls} balls`);
+    if (card.result) await expect(page.locator('.chase')).toHaveText(card.result);
+    seen.add(`${card.cycle}.${inn.number}`);
+    if (seen.size > 4) break;
+  }
+  expect(seen.size).toBeGreaterThan(4);
+});
+
+test('two fans call an over, see it scored, and see each other on the board and in chat', async ({ browser, request }) => {
+  const [a, b] = await Promise.all([fan(browser, 'Asha'), fan(browser, 'Ravi')]);
+  await bowl(request); // wakes both sockets
+  const heading = a.locator('.predict h2');
+  await expect(a.getByRole('button', { name: /0–5/ })).toBeEnabled();
+  const over = Number((await heading.textContent())!.match(/\d+/)![0]);
+  await a.getByRole('button', { name: /0–5/ }).click();
+  await b.getByRole('button', { name: /11\+/ }).click();
+  await expect(a.getByText(`Locked at 0–5 for over ${over}`)).toBeVisible();
+  await expect(b.getByText(`Locked at 11+ for over ${over}`)).toBeVisible();
+  await expect(a.getByRole('button', { name: /6–10/ })).toBeDisabled();
+  await expect.poll(async () => { await bowl(request); return a.getByText(/You called 0–5/).count(); }, { timeout: 20_000, intervals: [50] }).toBe(1);
+  const runs = Number((await a.getByText(/You called 0–5/).textContent())!.match(/went for (\d+)/)![1]);
+  await expect(a.getByText(/You called 0–5/)).toContainText(`${runs <= 5 ? 10 : runs <= 10 ? 3 : 0} points`);
+  await expect(b.getByText(/You called 11\+/)).toContainText(`${runs > 10 ? 10 : runs > 5 ? 3 : 0} points`);
+  await tab(a, 'Leaders');
+  await expect(a.locator('[data-panel=Leaders]')).toContainText('Asha (you)');
+  await expect(a.locator('[data-panel=Leaders]')).toContainText('Ravi');
+
+  await Promise.all([tab(a, 'Chat'), tab(b, 'Chat')]);
+  for (let i = 1; i <= 6; i++) {
+    await a.getByLabel('Message', { exact: true }).fill(`message ${i}`);
+    await a.getByLabel('Message', { exact: true }).press('Enter');
+    if (i < 6) await expect(b.getByLabel('Messages')).toContainText(`message ${i}`);
+  }
+  await expect(a.getByText(/5 messages every 10 seconds/)).toBeVisible();
+  await expect(b.getByLabel('Messages')).not.toContainText('message 6');
+});
+
+test('wickets are announced to screen readers, and the innings summary appears', async ({ page, request }) => {
+  await page.goto('/match/demo');
+  await bowl(request);
+  let wicket: Ball | undefined;
+  while (!wicket) { const [x] = await bowl(request); if (x.wicket) wicket = x; }
+  await expect(page.locator('p[aria-live=polite]').last()).toContainText(wicket.wicket!.player);
+  const { innings, cycle } = wicket;
+  for (let x = wicket; x.innings === innings && x.cycle === cycle;) [x] = (await bowl(request, 10)).slice(-1);
+  await expect(page.locator('.summary li')).toHaveCount(3);
+});
+
+test('log out, a wrong password, and log back in', async ({ page, request }) => {
+  await request.post('/api/auth/signup', { data: { email: 'back@test.local', password: 'cover-drive', name: 'Zoya' } });
+  await page.goto('/match/demo');
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await page.getByRole('button', { name: 'I already have an account' }).click();
+  await page.getByLabel('Email').fill('back@test.local');
+  await page.getByLabel('Password').fill('wrong-one');
+  await page.getByRole('dialog').getByRole('button', { name: 'Log in' }).click();
+  await expect(page.getByText('Email or password is wrong')).toBeVisible();
+  await page.getByLabel('Password').fill('cover-drive');
+  await page.getByRole('dialog').getByRole('button', { name: 'Log in' }).click();
+  await page.getByRole('button', { name: 'Log out Zoya' }).click();
+  await expect(page.getByRole('button', { name: 'Log in' })).toBeVisible();
+});
+
+test('the worst names and messages do not break a small phone', async ({ browser, request }) => {
+  test.setTimeout(20_000);
+  const a = await fan(browser, 'W'.repeat(40));
+  await a.setViewportSize({ width: 320, height: 640 });
+  await bowl(request);
+  for (const text of ['W'.repeat(280), 'क्या शॉट है भाई 🏏🔥', '<script>alert(1)</script>']) {
+    await tab(a, 'Chat');
+    await a.getByLabel('Message', { exact: true }).fill(text);
+    await a.getByLabel('Message', { exact: true }).press('Enter');
+    await expect(a.getByLabel('Messages')).toContainText(text);
+  }
+  await expect(a.getByRole('button', { name: /6–10/ })).toBeEnabled();
+  await a.getByRole('button', { name: /6–10/ }).click();
+  await expect(a.getByText(/You’re in/)).toBeVisible();
+  for (const t of ['Chat', 'Leaders', 'Scorecard', 'Balls', 'Ask']) {
+    await tab(a, t);
+    expect(await a.evaluate(() => document.documentElement.scrollWidth - innerWidth), t).toBeLessThanOrEqual(0);
+    await a.screenshot({ path: `.local/worst-${t}.png` });
+  }
+});

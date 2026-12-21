@@ -1,6 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 
+const API = 'http://localhost:3121';
+
 const join = async (page: Page, name: string) => {
   await page.getByRole('textbox', { name: 'Name' }).fill(name);
   await page.getByLabel('Email').fill(`${name.toLowerCase()}-${Date.now()}@test.local`);
@@ -59,7 +61,7 @@ test('losing the network shows it, and coming back catches up with no gap', asyn
   await context.setOffline(false);
   await live(page);
   const shown = await page.locator('.feed li').count();
-  const { balls } = await (await page.request.get('/api/matches/demo')).json();
+  const { balls } = await (await page.request.get(`${API}/api/matches/demo`)).json();
   expect(balls.length - shown).toBeLessThanOrEqual(1);
 });
 
@@ -67,7 +69,7 @@ test('the scorecard opens with no network at all', async ({ page, context }) => 
   await page.goto('/match/demo');
   await live(page);
   await page.evaluate(() => navigator.serviceWorker.ready);
-  await page.waitForFunction(async () => (await caches.match('/index.html')) && (await caches.match('/api/matches/demo')));
+  await page.waitForFunction(async () => (await caches.match('/index.html')) && ((await caches.match('/api/matches/demo')) ?? (await caches.match('http://localhost:3121/api/matches/demo'))));
   await page.waitForTimeout(500);
   await context.setOffline(true);
   await page.reload();
@@ -106,17 +108,31 @@ test('a spoken question is asked and answered', async ({ page }) => {
   await expect(page.locator('.answer').first()).toContainText(/an over/);
 });
 
-test('a wicket push becomes a notification', async ({ page, context }) => {
+test('a wicket push becomes a notification', async ({ page, context, baseURL }) => {
   await context.grantPermissions(['notifications']);
   await page.goto('/match/demo');
   await page.evaluate(() => navigator.serviceWorker.ready);
   expect(await page.evaluate(() => Notification.permission)).toBe('granted');
+  await page.waitForFunction(async () => (await navigator.serviceWorker.ready).active?.state === 'activated');
   const cdp = await context.newCDPSession(page);
   const registered = new Promise<string>((r) => cdp.on('ServiceWorker.workerRegistrationUpdated', (e) => e.registrations[0] && r(e.registrations[0].registrationId)));
   await cdp.send('ServiceWorker.enable');
   const data = JSON.stringify({ title: 'Wicket: Arnav Kelkar', body: 'Bandra Breakers 40/1', url: '/match/demo', tag: 'wicket-demo' });
-  await cdp.send('ServiceWorker.deliverPushMessage', { origin: 'http://localhost:3121', registrationId: await registered, data });
-  await expect.poll(() => page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => n.title))).toEqual(['Wicket: Arnav Kelkar']);
+  const registrationId = await registered;
+  // Sent again until it shows: the browser drops a push that lands before its test hooks are ready. The tag stops repeats piling up.
+  await expect.poll(async () => {
+    await cdp.send('ServiceWorker.deliverPushMessage', { origin: baseURL!, registrationId, data });
+    return page.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => n.title));
+  }).toEqual(['Wicket: Arnav Kelkar']);
+});
+
+test('nothing is blocked or logged as an error on either page', async ({ page }) => {
+  const problems: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push(m.text()); });
+  page.on('pageerror', (e) => problems.push(e.message));
+  page.on('requestfailed', (q) => problems.push(`${q.url()} ${q.failure()?.errorText}`));
+  for (const path of ['/', '/match/demo']) { await page.goto(path); await live(page); await page.waitForTimeout(3000); }
+  expect(problems.filter((p) => !p.includes('ERR_ABORTED'))).toEqual([]);
 });
 
 test('an unknown match says so', async ({ page }) => {
