@@ -10,22 +10,27 @@ The match page is a tool, so the ball stays off it. It is a night match in a ful
 
 ## Colour
 
+Sky blue on night navy. We looked through the cricket and live score designs on Dribbble before choosing. The popular ones share a pattern: a dark page tinted with one colour, and one bright colour kept for the live score and whatever you have chosen. The closest to what we wanted was [Live Cricket News App](https://dribbble.com/shots/23549937-Live-Cricket-News-App-Design) by Excellent Webworld. The palette starts from its mood; the layout, type and exact values are ours.
+
 | Name | Light | Dark | Used for |
 |---|---|---|---|
-| Ground | `#fff` | `#0b0d0e` | The page |
-| Tint | `#f2f4f5` | `#16191b` | The board, inputs, chat bubbles |
-| Ink | `#14181b` | `#f3f5f6` | Text and main buttons |
-| Soft | `#59626a` | `#a2abb1` | Second-rank text |
+| Sky | `#8ed3ec` | same | The live score card, the top of the front page, and at night whatever you press or have chosen |
+| Navy | `#15141f` | same | The page at night, text on sky, buttons by day |
+| Ground | `#fff` | `#15141f` | The page |
+| Tint | `#edf6fa` | `#211f30` | Cards |
+| Lift | `#fff` | `#2d2b40` | Quiet buttons and chat bubbles inside a card |
+| Ink | `#15141f` | `#f5f6fb` | Text |
+| Soft | `#565a70` | `#aeb0c6` | Second-rank text |
 | Cherry | `#a8121f` | same | A wicket |
 | Grass | `#0b6f3d` | same | A four or a six |
 
-Cherry and grass always mean something that happened in the match. Buttons are ink, never a colour, except the two that pick a team. A wicket turns the whole board cherry, a six turns it grass, and the next ball turns it back.
+The score card is the only big block of sky on the match page, so the eye lands on the score first. A wicket turns the whole card cherry, a six turns it grass, and the next ball turns it back.
 
-The front page follows the device's light or dark setting. A section marked `.night` or `.grass` is always dark, and everything inside it follows.
+The front page follows the device's light or dark setting. A section marked `.sky`, `.night` or `.grass` keeps its own colours, and everything inside it follows.
 
-The match page is always dark. There the two teams have colours too: red `#f0474f` for the first and mint `#4ad295` for the second, with cherry and grass as the deep versions under white text. The usual sporty red and green look alike to many colour-blind fans; this pair was checked to stay apart, and the team's name is always beside it.
+The match page is always dark. There the two teams have colours too: red `#ff5f66` for the first and mint `#6fe3b1` for the second, with cherry and grass as the deep versions under white text. The usual sporty red and green look alike to many colour-blind fans; this pair was checked to stay apart, and the team's name is always beside it.
 
-The ring that shows where the runs came from needs six colours, so it uses a set checked for colour-blind fans, with every number beside it.
+The ring that shows where the runs came from needs six colours, so it uses a set checked for colour-blind fans, with every number beside it. Runs in each over go from grey through deep blue to sky.
 
 ## Type
 
@@ -33,7 +38,7 @@ One family, Anek Latin, drawn by Ek Type in Mumbai. We host it ourselves as one 
 
 ## Shape
 
-Round things are balls or buttons. The board has a 28 px corner, cards inside it are smaller. On the match page each part is a flat card with a 20 px corner and one thin line around it.
+Round things are balls or buttons. The score card has a 26 px corner and the other cards 22 px. They are flat, with no outline: the change of colour is enough.
 
 ## Motion
 

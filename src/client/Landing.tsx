@@ -77,9 +77,9 @@ export function Landing() {
   const seq = lastBall?.seq ?? 0, power = powerOf(lastBall);
   return (
     <div className="landing">
-      <header className="bar"><a href="/" className="brand">Gullycast</a><a href="#leagues">For leagues</a></header>
+      <header className="bar sky"><a href="/" className="brand">Gullycast</a><a href="#leagues">For leagues</a></header>
       <main>
-        <section className="hero">
+        <section className="hero sky">
           <div className="stage"><Ball delivery={seq} power={power} /></div>
           <div className="pitch">
             <h1>What’s the score?</h1>
