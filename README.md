@@ -1,8 +1,38 @@
 # Gullycast
 
-A live cricket match centre: every ball the moment it is bowled, the ones you missed when your network dropped, and answers that are counted, never guessed. The demo match at `/match/demo` never stops.
+[![CI](https://github.com/anshurajbisoyi98-ctrl/gullycast/actions/workflows/ci.yml/badge.svg)](https://github.com/anshurajbisoyi98-ctrl/gullycast/actions/workflows/ci.yml)
 
-The brief is in [docs/BRIEF.md](docs/BRIEF.md). The three walkthrough questions are answered in [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md).
+A live cricket match centre. Every ball appears the moment it is bowled, the ones you missed come back when your network does, and answers about the match are counted, never guessed. The demo match never stops.
+
+![The landing page: the question "What's the score?" beside a red cricket ball, with the live score under it](docs/images/landing.webp)
+
+## What it looks like
+
+The match centre follows your device's light or dark setting.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/match-dark.webp">
+  <img alt="The match centre on a computer: scoreboard, ball-by-ball commentary, questions and fan chat side by side" src="docs/images/match-light.webp">
+</picture>
+
+A wicket turns the board cherry and a six turns it green, until the next ball.
+
+| A wicket | A six | Calling the next over |
+|---|---|---|
+| <img alt="The scoreboard in cherry red at 8 for 1, with the wicket described below" src="docs/images/wicket.webp" width="260"> | <img alt="The scoreboard in green at 24 for 1, after a six" src="docs/images/six.webp" width="260"> | <img alt="The 6 to 10 runs box chosen and locked for over 6, under a chart of runs in each over" src="docs/images/predict.webp" width="260"> |
+
+| Ask the match | Fan chat | Leaderboard |
+|---|---|---|
+| <img alt="The question Who is the top scorer, answered with 57 off 34 balls" src="docs/images/ask.webp" width="260"> | <img alt="Four chat messages from fans, in English and Hinglish" src="docs/images/chat.webp" width="260"> | <img alt="Fans ranked by prediction points" src="docs/images/leaders.webp" width="260"> |
+
+## What it does
+
+- **Keeps up.** Every ball reaches every fan over a WebSocket. Drop out and come back, and you get what you missed, in order, before anything new.
+- **Lets you play along.** Call the runs in the next over: 10 points for the right box, 3 for the one beside it. It locks at the first ball.
+- **Talks cricket.** An AI writes the commentary, but only from what happened. A line with a name or number that is not in the ball's data is thrown away.
+- **Answers questions**, typed or spoken, in English, Hindi or Hinglish. If the match data cannot answer, it says so.
+- **Keeps chat friendly.** Abuse is blocked before anyone sees it, and nobody can flood the room.
+- **Goes with you.** Wicket alerts on your phone, and a scorecard that opens with no network.
 
 ## Run it
 
@@ -44,7 +74,7 @@ The shared fan login has shared limits: one prediction an over and 5 messages pe
 
 ## How it fits together
 
-[ARCHITECTURE.md](ARCHITECTURE.md) has the diagram, data model and trade-offs.
+[ARCHITECTURE.md](ARCHITECTURE.md) has the diagram, data model and trade-offs. [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) explains reconnecting, keeping the AI honest, and what breaks first at 100,000 fans. The original brief is in [docs/BRIEF.md](docs/BRIEF.md).
 
 | Where | What |
 |---|---|
