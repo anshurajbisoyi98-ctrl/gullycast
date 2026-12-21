@@ -60,9 +60,9 @@ export function Match({ id }: { id: string }) {
           <WicketAlerts id={id} needLogin={needLogin} />
         </div>
         <div className="rest">
-        <nav className="tabs" aria-label="Match sections">
-          {TABS.map((t) => <button key={t} aria-current={tab === t ? 'true' : undefined} data-tab={t} onClick={() => setTab(t)}>{tab === t && <m.span layoutId="tab" className="thumb" transition={{ type: 'spring', bounce: 0, visualDuration: 0.28 }} />}<span>{t}</span></button>)}
-        </nav>
+        <m.nav layoutRoot className="tabs" aria-label="Match sections">
+          {TABS.map((t) => <button key={t} aria-current={tab === t ? 'true' : undefined} data-tab={t} onClick={() => setTab(t)}>{tab === t && <m.span layoutId="tab" layoutDependency={tab} className="thumb" transition={{ type: 'spring', bounce: 0, visualDuration: 0.28 }} />}<span>{t}</span></button>)}
+        </m.nav>
         <div id="panels" className="panels" data-tab={tab} tabIndex={-1}>
           <div data-panel="Balls"><Feed match={match} /></div>
           <div data-panel="Scorecard"><Card match={match} /></div>

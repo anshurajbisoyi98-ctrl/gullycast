@@ -186,3 +186,25 @@ for (const path of ['/', '/match/demo']) {
     }
   });
 }
+
+test('after scrolling, the small score, the log out button and the tab marker stay in their places', async ({ page }) => {
+  await page.setViewportSize({ width: 384, height: 672 });
+  await page.goto('/match/demo');
+  await live(page);
+  await page.getByRole('button', { name: 'Log in' }).click();
+  await join(page, 'Srinivasaraghavan-the-fan');
+  const worst = await page.evaluate(async () => {
+    const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+    let overlap = 0, drift = 0;
+    const until = performance.now() + 6000; // two or three balls, each of which redraws the page
+    for (let step = 0; performance.now() < until; step++) {
+      if (step % 8 === 0) scrollTo(0, 500 + (step * 37) % 900);
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      if (document.querySelector('.mini[data-shown]')) overlap = Math.max(overlap, box('.mini').right - box('.bar button').left);
+      drift = Math.max(drift, Math.abs(box('.thumb').top - box('.tabs [aria-current]').top));
+    }
+    return { overlap: Math.round(overlap), drift: Math.round(drift) };
+  });
+  expect(worst).toEqual({ overlap: 0, drift: 0 });
+});

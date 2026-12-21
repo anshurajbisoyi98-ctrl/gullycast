@@ -91,11 +91,21 @@ export function Ball({ delivery, power = 0, className = '' }: { delivery: number
       const fast = Math.hypot(...spin);
       if (fast > 24) spin = [spin[0] * 24 / fast, spin[1] * 24 / fast, 0];
     };
+    // Up and down scrolls the page. Sideways is ours: left to itself, Chrome on Android takes a flick for a scroll and swallows the next tap to stop it.
+    let from: Touch | null = null, sideways: boolean | null = null;
+    const touch = (e: TouchEvent) => { from = e.touches[0]; sideways = null; };
+    const drag = (e: TouchEvent) => {
+      const t = e.touches[0];
+      sideways ??= Math.abs(t.clientX - from!.clientX) > Math.abs(t.clientY - from!.clientY);
+      if (sideways && e.cancelable) e.preventDefault();
+    };
+    el.addEventListener('touchstart', touch, { passive: true });
+    el.addEventListener('touchmove', drag, { passive: false });
     el.addEventListener('pointerdown', down);
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
-    return () => { cancelAnimationFrame(frame); resize.disconnect(); watch.disconnect(); kick.current = () => {}; for (const [n, f] of [['pointerdown', down], ['pointermove', move], ['pointerup', up], ['pointercancel', up]] as const) el.removeEventListener(n, f as EventListener); };
+    return () => { cancelAnimationFrame(frame); resize.disconnect(); watch.disconnect(); kick.current = () => {}; for (const [n, f] of [['pointerdown', down], ['pointermove', move], ['pointerup', up], ['pointercancel', up], ['touchstart', touch], ['touchmove', drag]] as const) el.removeEventListener(n, f as EventListener); };
   }, []);
 
   useEffect(() => { if (delivery) kick.current(power); }, [delivery, power]);
