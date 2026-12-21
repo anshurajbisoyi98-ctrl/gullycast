@@ -13,7 +13,7 @@ Two more guards. If Redis loses a message, the hub sees the jump in `seq` and re
 By never letting it write one.
 
 - **Ask the match.** The model sees the question, not the data. It picks one of 22 fixed queries, or "unsupported". Our code runs the query on the stored balls and writes the sentence. A model that is tricked or confused can pick the wrong query, but it cannot produce a number.
-- **Commentary.** The model gets only the facts of that ball. Its line is dropped if it contains a number or a name that is not in those facts, or describes something else, such as a six that was not hit. The template line that went out with the ball then stays.
+- **Commentary.** The model gets only what the data holds: who, what was scored, how the wicket fell. A line is dropped if it contains a number or name that is not in the ball's data, describes something else, such as a six that was not hit, or claims something nobody recorded, such as "over mid-wicket" or "a full toss". Real models do that often. Lines written ahead are checked again each time they are used.
 - **Innings summary.** Same check, with a computed summary to fall back on.
 
 What the checks cannot catch is tone: a line can call an ordinary single "brilliant".
@@ -26,6 +26,6 @@ These are estimates, not measurements. We have tested 50 fans under load and a f
 2. **Reconnect storms.** A deploy or network blip brings everyone back at once, and each page load runs several queries. Clients already spread out with random backoff and replay comes from memory. Next: cache the match snapshot for a second.
 3. **Sockets per process.** One Node process will hold tens of thousands at most, so expect 7 to 10 instances. Redis already carries one copy of each ball per instance, so this is adding replicas.
 4. **Predictions.** Thousands arrive in the seconds before an over and queue behind the match row. Fix: buffer in Redis, write in bulk.
-5. **LLM limits.** Commentary is one call per ball whatever the crowd. Ask and moderation grow with fans, and have a daily cap and a fallback.
+5. **LLM limits.** Commentary is a handful of calls a minute whatever the crowd. Ask and moderation grow with fans, and have a daily cap and a fallback.
 
 Balls themselves are cheap: one small message every 2.4 seconds.

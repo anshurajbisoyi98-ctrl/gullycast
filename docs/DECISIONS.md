@@ -5,7 +5,8 @@
 - **A ball every 2.4 seconds**, including between innings and matches. The brief allows 3; the margin covers a slow write or a handover.
 - **`seq` never resets.** When the demo loops, `cycle` goes up and `seq` carries on, so `since` always means one thing.
 - **Predictions name overs from 1**, as fans do. A tie is a tie: there is no super over.
-- **Ball first, words later.** Each ball ships with a template line. If the AI line passes its checks it replaces it a moment later.
+- **AI lines are written ahead.** A free key allows about 15 calls a minute and the match bowls about 25 balls. So the AI writes a dozen lines for each kind of ball, with blanks for names, and each ball leaves at once with one of them, filled from its own data. Wickets, fours and sixes then get a fresh line of their own. If there is no AI line that fits, a template goes out.
+- **Groq for questions and moderation, Gemini for commentary**, each covering for the other. In our tests Groq was quickest and understood Hindi and Hinglish; Gemini stuck to the facts best. An Nvidia model was dropped because it kept inventing shots and field positions.
 - **AI commentary runs only while someone is watching.** The demo bowls about 36,000 balls a day; paying to describe them to nobody makes no sense.
 - **Chat stays open if the model is down.** The word list still blocks obvious abuse, and the message is checked again after 30 seconds and withdrawn if needed.
 - **Site and server can live apart.** The API accepts calls from any address. That is safe because it uses bearer tokens and never cookies.
@@ -17,6 +18,7 @@
 - One simulated match. Leagues cannot enter their own scores yet, and the landing page says so.
 - Balls are deleted after a day. A fan away longer than that starts from the oldest ball kept.
 - Logging out forgets the token on that device; a copied token works until it expires after 7 days.
+- The Groq key we tested allows about 100 requests a day per model. A busy day would need a paid plan; until then the other provider, then rules and the word list, take over.
 - Without an LLM key, Ask understands only common English phrasings and moderation is a word list.
 - Voice needs Chrome, Edge or Safari. The browser may send audio to its own speech service.
 - On iPhone, wicket alerts need the app added to the Home Screen.
