@@ -21,6 +21,8 @@ export const config = {
   jwtSecret: env.JWT_SECRET ?? '',
   adminEmail: env.ADMIN_EMAIL?.toLowerCase() ?? '',
   adminPassword: env.ADMIN_PASSWORD ?? '',
+  /** Creates the admin printed in the README, for people testing the live site. It may bowl 60 extra balls a minute. */
+  demoAdmin: env.DEMO_ADMIN === 'on',
   /** The brief allows 3 s between balls; this leaves room for a slow commit or a leader handover. */
   tickMs: Number(env.TICK_MS ?? 2400),
   simulate: env.SIMULATE !== 'off',

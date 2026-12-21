@@ -7,7 +7,8 @@
 - **Predictions name overs from 1**, as fans do. A tie is a tie: there is no super over.
 - **AI lines are written ahead.** A free key allows about 15 calls a minute and the match bowls about 25 balls. So the AI writes a dozen lines for each kind of ball, with blanks for names, and each ball leaves at once with one of them, filled from its own data. Wickets, fours and sixes then get a fresh line of their own. If there is no AI line that fits, a template goes out.
 - **Groq for questions and moderation, Gemini for commentary**, each covering for the other. In our tests Groq was quickest and understood Hindi and Hinglish; Gemini stuck to the facts best. An Nvidia model was dropped because it kept inventing shots and field positions.
-- **AI commentary runs only while someone is watching.** The demo bowls about 36,000 balls a day; paying to describe them to nobody makes no sense.
+- **Fresh AI lines are written only while someone is watching.** The demo bowls about 36,000 balls a day; paying to describe them to nobody makes no sense. The first set, a dozen lines for each of 15 kinds of ball, is written as soon as the server starts, so even unwatched balls leave with an AI line. It is kept in the database, so it costs about 15 calls once.
+- **The live site has a public admin login**, so its admin route can be tested. It can only bowl, 60 balls a minute at most, and exists only where the host turns it on.
 - **Chat stays open if the model is down.** The word list still blocks obvious abuse, and the message is checked again after 30 seconds and withdrawn if needed.
 - **Site and server can live apart.** The API accepts calls from any address. That is safe because it uses bearer tokens and never cookies.
 - **Points only.** No money in, no prizes, so predictions stay clear of India's rules on money games. This is our reading, not legal advice.

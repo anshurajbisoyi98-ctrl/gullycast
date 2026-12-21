@@ -286,6 +286,10 @@ test('the login printed in the README works, and is only a fan', async () => {
   expect((await call('POST', '/api/matches/demo/simulate', {}, r.json.token)).status).toBe(403);
 });
 
+test('there is no demo admin unless the host asks for one', async () => {
+  expect((await call('POST', '/api/auth/login', { email: 'demo-admin@gullycast.demo', password: 'third-umpire' })).status).toBe(401);
+});
+
 describe('AI', () => {
   const ask = async (question: string, token: string) => (await call('POST', '/api/matches/demo/ask', { question }, token)).json;
 

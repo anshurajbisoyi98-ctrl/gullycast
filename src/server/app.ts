@@ -8,7 +8,7 @@ import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Ball, MatchInfo } from '../shared/types.ts';
 import { askTheMatch } from './ask.ts';
-import { login, seal, sealed, signup, type User, userFromHeader } from './auth.ts';
+import { DEMO_ADMIN, login, seal, sealed, signup, type User, userFromHeader } from './auth.ts';
 import { allow } from './bus.ts';
 import { postChat, recentChat } from './chat.ts';
 import { query } from './db.ts';
@@ -200,6 +200,9 @@ export async function buildApp() {
     if (user.role !== 'admin') throw new HttpError(403, 'Only an admin can do that');
     const { balls } = parse(Simulate, req.body ?? {});
     const match = await findMatch(req.params.id);
+    if (user.email === DEMO_ADMIN) { // its password is public
+      for (let i = 0; i < balls; i++) await limit('demo-admin', 60, 60_000, 'The demo admin can bowl 60 balls a minute. Wait a little.');
+    }
     const bowled: Ball[] = [];
     for (let i = 0; i < balls; i++) bowled.push((await bowl(match.id))!);
     return { balls: bowled };

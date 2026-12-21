@@ -59,7 +59,7 @@ Open http://localhost:3000. Settings are listed in [.env.example](.env.example);
 | Role | Login |
 |---|---|
 | Fan | `fan@gullycast.demo` / `cover-drive`, or sign up with any email address. It is not checked |
-| Admin | Set by `ADMIN_EMAIL` and `ADMIN_PASSWORD`. The live site's admin login is sent with the submission, not published here |
+| Admin | `demo-admin@gullycast.demo` / `third-umpire`. It can bowl up to 60 extra balls a minute with `POST /api/matches/demo/simulate`. Only on the live site, or where `DEMO_ADMIN=on` |
 
 The shared fan login has shared limits: one prediction an over and 5 messages per 10 seconds. To test those, sign up.
 

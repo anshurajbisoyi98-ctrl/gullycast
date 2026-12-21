@@ -5,6 +5,7 @@ import { config } from './config.ts';
 import { query, setting, uniqueViolation } from './db.ts';
 
 export interface User { id: number; email: string; name: string; role: 'fan' | 'admin' }
+export const DEMO_ADMIN = 'demo-admin@gullycast.demo';
 const argon = { memoryCost: 19456, timeCost: 2, parallelism: 1 }; // OWASP minimum for argon2id, the library default
 let secret: Uint8Array;
 let decoy: string;
@@ -15,6 +16,9 @@ export async function initAuth() {
   decoy = await hash(randomBytes(16), argon);
   // The login printed in the README, for people trying the app. Only ever a fan.
   await query(`insert into users (email, name, password_hash) values ('fan@gullycast.demo', 'Demo fan', $1) on conflict (email) do nothing`, [await hash('cover-drive', argon)]);
+  if (config.demoAdmin) {
+    await query(`insert into users (email, name, password_hash, role) values ($1, 'Demo admin', $2, 'admin') on conflict (email) do nothing`, [DEMO_ADMIN, await hash('third-umpire', argon)]);
+  }
   if (config.adminEmail && config.adminPassword) {
     await query(
       `insert into users (email, name, password_hash, role) values ($1, 'Match admin', $2, 'admin')
