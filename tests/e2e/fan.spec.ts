@@ -154,7 +154,8 @@ test('nothing is blocked or logged as an error on either page', async ({ page })
   page.on('pageerror', (e) => problems.push(e.message));
   page.on('requestfailed', (q) => problems.push(`${q.url()} ${q.failure()?.errorText}`));
   for (const path of ['/', '/match/demo']) { await page.goto(path); await live(page); await page.waitForTimeout(3000); }
-  expect(problems.filter((p) => !p.includes('ERR_ABORTED'))).toEqual([]);
+  // Machines with no graphics card, such as GitHub's, log speed notes about drawing the ball in software.
+  expect(problems.filter((p) => !p.includes('ERR_ABORTED') && !p.includes('GL Driver Message (OpenGL, Performance'))).toEqual([]);
 });
 
 test('an unknown match says so', async ({ page }) => {
