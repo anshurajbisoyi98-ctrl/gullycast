@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { scorecard } from '../src/shared/scoring.ts';
-import type { Ball } from '../src/shared/types.ts';
+import type { Ball, WicketKind } from '../src/shared/types.ts';
 import { answer, REFUSAL, routeByRules } from '../src/server/ask.ts';
 import { ballFacts, matchesEvent, templateLine } from '../src/server/commentary.ts';
 import { grounded } from '../src/server/grounding.ts';
@@ -32,6 +32,19 @@ test('commentary must describe the ball that was bowled', () => {
   expect(matchesEvent('Kelkar smashes it over mid-wicket for four!', ball())).toBe(false);
   expect(matchesEvent('A full toss, and that is four.', ball())).toBe(false);
   expect(matchesEvent('What a lovely stroke.', ball({ runsBat: 0, wicket: { kind: 'bowled', player: 'Arnav Kelkar' } }))).toBe(false);
+});
+
+test('a wicket line must name the right kind of wicket', () => {
+  const out = (kind: WicketKind) => ball({ runs: 0, runsBat: 0, wicket: { kind, player: 'Rohit Bapat', fielder: 'Praveen Murugan' } });
+  expect(matchesEvent('Gone! Rohit Bapat is caught out by Praveen Murugan.', out('runout'))).toBe(false);
+  expect(matchesEvent('Gone! Rohit Bapat is run out by Praveen Murugan.', out('runout'))).toBe(true);
+  expect(matchesEvent('Rohit Bapat is run out.', out('stumped'))).toBe(false);
+  expect(matchesEvent('Bowled him! Rohit Bapat is gone.', out('lbw'))).toBe(false);
+  expect(matchesEvent('Stumps shaken! Rohit Bapat is out lbw.', out('lbw'))).toBe(false);
+  expect(matchesEvent('Rohit Bapat is out lbw for a cheap one.', out('lbw'))).toBe(false);
+  expect(matchesEvent('Rohit Bapat is out lbw.', out('caught'))).toBe(false);
+  expect(matchesEvent('Rohit Bapat is caught by Praveen Murugan, bowled by Harish Thangavel.', out('caught'))).toBe(true);
+  expect(matchesEvent('Rohit Bapat is stumped, and that is the wicket.', out('stumped'))).toBe(true);
 });
 
 test('every template line passes the checks the model has to pass', () => {

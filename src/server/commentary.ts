@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Ball } from '../shared/types.ts';
+import type { Ball, WicketKind } from '../shared/types.ts';
 import { isWatched, publish } from './bus.ts';
 import { query } from './db.ts';
 import { grounded } from './grounding.ts';
@@ -34,7 +34,9 @@ export const ballFacts = (b: Ball) => ({
 });
 
 /** The data never says where a ball pitched or went, or what kind of ball or shot it was. Any line that does has made it up. */
-const UNSEEN = /\b(mid[- ]?(wicket|on|off)|cow corner|long[- ](on|off|leg)|fine leg|square|third man|covers?|slips?|gully|point|(leg|off)[- ]?(side|stump)|outside off|down (the )?leg|down the ground|straight|yorker|bouncer|full toss|half[- ]volley|googly|doosra|spin\w*|swing(s|ing)?|seam\w*|pace|short|good length|full(er)?|pull(s|ed)?|hook(s|ed)?|cuts?|sweep(s)?|swept|flick(s|ed)?|glanc(es|ed)|scoop(s|ed)?|driv(es|en)|drove|drive|nudg\w+|push(es|ed)|guid(es|ed)|eas(es|ed)|punch\w*|tuck\w*|clip(s|ped)?|lofts?|lofted|edg(e|es|ed)|pads?|gloves?|leans?|foot(work)?|front foot|back foot|div(es|ed|ing)|sprint\w*|leap\w*|behind the stumps|appeal\w*|surviv\w*|attempt\w*|late|early|crowd|fans|roars?|stands|stadium|night|sun|debut|career|maiden)\b/i;
+const UNSEEN = /\b(mid[- ]?(wicket|on|off)|cow corner|long[- ](on|off|leg)|fine leg|square|third man|covers?|slips?|gully|point|(leg|off)[- ]?(side|stump)|outside off|down (the )?leg|down the ground|straight|yorker|bouncer|full toss|half[- ]volley|googly|doosra|spin\w*|swing(s|ing)?|seam\w*|pace|short|good length|full(er)?|pull(s|ed)?|hook(s|ed)?|cuts?|sweep(s)?|swept|flick(s|ed)?|glanc(es|ed)|scoop(s|ed)?|driv(es|en)|drove|drive|nudg\w+|push(es|ed)|guid(es|ed)|eas(es|ed)|punch\w*|tuck\w*|clip(s|ped)?|lofts?|lofted|edg(e|es|ed)|pads?|gloves?|leans?|foot(work)?|front foot|back foot|div(es|ed|ing)|sprint\w*|leap\w*|behind the stumps|appeal\w*|surviv\w*|attempt\w*|late|early|crowd|fans|roars?|stands|stadium|night|sun|debut|career|maiden|cheap(ly)?|(top|middle|lower) order)\b/i;
+
+const HOW_OUT: Record<WicketKind, RegExp> = { bowled: /\b(bowled|stumps)\b/i, caught: /\b(caught|catch)\b/i, lbw: /\b(lbw|leg before)\b/i, stumped: /\bstump(ed|ing)\b/i, runout: /\brun[- ]?out\b|\bruns out\b/i };
 
 /** Does the line describe what happened? Numbers and names are checked separately. */
 export function matchesEvent(line: string, b: Ball): boolean {
@@ -47,6 +49,7 @@ export function matchesEvent(line: string, b: Ball): boolean {
   if (b.extraType !== 'wide' && says(/\bwides?\b/i)) return false;
   if (b.extraType !== 'noball' && says(/\bno[- ]ball\b/i)) return false;
   if (!b.freeHit && b.extraType !== 'noball' && says(/\bfree hit\b/i)) return false;
+  if (b.wicket && Object.entries(HOW_OUT).some(([kind, re]) => says(re) && kind !== b.wicket!.kind && !(kind === 'bowled' && b.wicket!.kind === 'caught'))) return false; // "caught by A, bowled by B"
   return b.wicket ? says(/\b(out|bowled|caught|catch|lbw|leg before|stumped|wicket|departs|gone|short)\b/i) : true;
 }
 
