@@ -15,23 +15,29 @@ The match centre follows your device's light or dark setting.
   <img alt="The match centre on a computer: scoreboard, ball-by-ball commentary, questions and fan chat side by side" src="docs/images/match-light.webp">
 </picture>
 
-A wicket turns the board cherry and a six turns it green, until the next ball.
+A wicket turns the board cherry and a six turns it green, until the next ball. Before each over, you call how many runs it will bring.
 
-| A wicket | A six | Calling the next over |
-|---|---|---|
-| <img alt="The scoreboard in cherry red at 8 for 1, with the wicket described below" src="docs/images/wicket.webp" width="260"> | <img alt="The scoreboard in green at 24 for 1, after a six" src="docs/images/six.webp" width="260"> | <img alt="The 6 to 10 runs box chosen and locked for over 6, under a chart of runs in each over" src="docs/images/predict.webp" width="260"> |
+<p align="center">
+  <img alt="The scoreboard in cherry red at 8 for 1, with the wicket described below" src="docs/images/wicket.webp" width="32%">
+  <img alt="The scoreboard in green at 24 for 1, after a six" src="docs/images/six.webp" width="32%">
+  <img alt="The 6 to 10 runs box chosen and locked for over 6, under a chart of runs in each over" src="docs/images/predict.webp" width="32%">
+</p>
 
-| Ask the match | Fan chat | Leaderboard |
-|---|---|---|
-| <img alt="The question Who is the top scorer, answered with 57 off 34 balls" src="docs/images/ask.webp" width="260"> | <img alt="Four chat messages from fans, in English and Hinglish" src="docs/images/chat.webp" width="260"> | <img alt="Fans ranked by prediction points" src="docs/images/leaders.webp" width="260"> |
+Ask a question and the answer is counted from the balls bowled. Chat with other fans, and climb the table by calling overs right.
+
+<p align="center">
+  <img alt="The question Who is the top scorer, answered with 57 off 34 balls" src="docs/images/ask.webp" width="32%">
+  <img alt="Four chat messages from fans, in English and Hinglish" src="docs/images/chat.webp" width="32%">
+  <img alt="Fans ranked by prediction points" src="docs/images/leaders.webp" width="32%">
+</p>
 
 ## What it does
 
 - **Keeps up.** Every ball reaches every fan over a WebSocket. Drop out and come back, and you get what you missed, in order, before anything new.
 - **Lets you play along.** Call the runs in the next over: 10 points for the right box, 3 for the one beside it. It locks at the first ball.
-- **Talks cricket.** An AI writes the commentary, but only from what happened. A line with a name or number that is not in the ball's data is thrown away.
+- **Talks cricket.** An AI writes the commentary, but only from what happened. A line with a name or number that is not in the ball's data is thrown away and a plain one stands in.
 - **Answers questions**, typed or spoken, in English, Hindi or Hinglish. If the match data cannot answer, it says so.
-- **Keeps chat friendly.** Abuse is blocked before anyone sees it, and nobody can flood the room.
+- **Keeps chat friendly.** Abuse is blocked in English, Hindi and Hinglish, and nobody can flood the room.
 - **Goes with you.** Wicket alerts on your phone, and a scorecard that opens with no network.
 
 ## Run it
