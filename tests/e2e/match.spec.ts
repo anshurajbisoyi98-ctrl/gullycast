@@ -236,3 +236,25 @@ test('fan rooms: an invite brings a friend in, and talk stays in the room', asyn
   await expect(b.locator('.message', { hasText: 'anyone in here' })).toHaveCount(0);
   await expect(b.locator('.message', { hasText: 'hello corner' })).toHaveCount(1);
 });
+
+test('the emoji bar fits small phones once the counts are big', async ({ page }) => {
+  await page.goto('/match/demo');
+  await expect(page.getByRole('button', { name: /Send fire/ })).toBeEnabled();
+  await page.evaluate(() => document.querySelectorAll('.cheers small').forEach((s) => { s.textContent = '888K'; }));
+  for (const width of [320, 360, 384, 430]) {
+    await page.setViewportSize({ width, height: 700 });
+    for (const button of await page.locator('.cheers button').all()) {
+      const box = (await button.boundingBox())!;
+      expect(box.x + box.width).toBeLessThanOrEqual(width);
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      expect(await button.evaluate((b) => b.scrollWidth <= b.clientWidth)).toBe(true);
+    }
+  }
+});
+
+test('when the browser asks quietly, the fan is told where to look', async ({ browser }) => {
+  const page = await fan(browser, 'Uma');
+  await page.evaluate(() => { Notification.requestPermission = () => new Promise(() => {}); });
+  await page.getByRole('button', { name: 'Alert me on wickets' }).click();
+  await expect(page.getByText(/tap the bell in the address bar/)).toBeVisible();
+});

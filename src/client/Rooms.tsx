@@ -46,7 +46,7 @@ export function RoomPicker({ match, id }: { match: LiveMatch; id: string }) {
         <h2 id="rooms-title">Fan rooms</h2>
         <p><small>Up to {n.format(seat.size)} fans in each, so you can follow the talk.</small></p>
         {failed && !list && <p className="error" role="alert">The rooms could not be loaded. Trying again.</p>}
-        {list && list.loudest.length > 0 && <><h3>Loudest today</h3><ol>{list.loudest.map((r) => row(r, `${n.format(r.cheers)} ${r.cheers === 1 ? 'cheer' : 'cheers'}`, false))}</ol></>}
+        {list && list.loudest.length > 1 && <><h3>Loudest today</h3><ol>{list.loudest.map((r) => row(r, `${n.format(r.cheers)} ${r.cheers === 1 ? 'cheer' : 'cheers'}`, false))}</ol></>}
         {list && <><h3>Rooms with space</h3><ol tabIndex={0} aria-label="Rooms with space">{list.rooms.map((r) => row(r, `${n.format(r.here)} ${r.here === 1 ? 'fan' : 'fans'}`, true))}</ol></>}
         <div className="ends">
           <button type="button" onClick={() => void invite()}>Invite friends to {roomName(seat.room)}</button>
