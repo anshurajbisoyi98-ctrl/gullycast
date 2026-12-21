@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { CHEERS, type Side } from '../shared/types.ts';
-import { Icon } from './icons.tsx';
 import type { LiveMatch } from './useMatch.ts';
 
 const short = new Intl.NumberFormat('en', { notation: 'compact' });
@@ -21,7 +20,7 @@ export function Sides({ match }: { match: LiveMatch }) {
   return (
     <section className="page sides" aria-label="Pick your side">
       <h2>{side ? `You’re with ${side === 'a' ? data.match.teamA : data.match.teamB}` : 'Who are you with?'}</h2>
-      <div className="sides-pick">{button('a', data.match.teamA, a)}{button('b', data.match.teamB, b)}</div>
+      <div className="sides-pick">{button('a', data.match.teamA, a)}<span className="vs" aria-hidden="true">vs</span>{button('b', data.match.teamB, b)}</div>
       <div className="split" aria-hidden="true">{a + b > 0 ? <><i data-side="a" style={{ flexGrow: a }} /><i data-side="b" style={{ flexGrow: b }} /></> : <i />}</div>
     </section>
   );
@@ -31,7 +30,7 @@ const NAMES = ['fire', 'bat', 'party', 'love', 'applause'];
 const MOST = 40; // emoji in the air at once, so a big crowd cannot slow a small phone
 
 /** Tap an emoji and it floats up on every fan's screen. */
-export function Cheers({ match, onTalk }: { match: LiveMatch; onTalk: () => void }) {
+export function Cheers({ match }: { match: LiveMatch }) {
   const { crowd, cheer, onCheer, status } = match;
   const air = useRef<HTMLDivElement>(null);
   const mine = useRef({ counts: CHEERS.map(() => 0), at: 0 });
@@ -76,7 +75,6 @@ export function Cheers({ match, onTalk }: { match: LiveMatch; onTalk: () => void
           <span>{e}</span><small>{short.format(crowd?.cheers[i] ?? 0)}</small>
         </button>
       ))}
-      <button className="talk" aria-label="Talk to other fans" onClick={onTalk}><Icon name="talk" /></button>
     </div>
   );
 }

@@ -63,6 +63,8 @@ test('losing the network shows it, and coming back catches up with no gap', asyn
   await page.waitForTimeout(6000);
   await context.setOffline(false);
   await live(page);
+  const earlier = page.getByRole('button', { name: 'Show earlier balls' });
+  while (await earlier.isVisible()) await earlier.click();
   const shown = await page.locator('.feed li').count();
   const { balls } = await (await page.request.get(`${API}/api/matches/demo`)).json();
   expect(balls.length - shown).toBeLessThanOrEqual(1);
@@ -182,8 +184,12 @@ for (const path of ['/', '/match/demo']) {
     await live(page);
     for (const width of [320, 412, 1280]) {
       await page.setViewportSize({ width, height: 900 });
-      expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' ')}`)).toEqual([]);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `width ${width}`).toBeLessThanOrEqual(0);
+      for (const screen of path === '/' ? [''] : width < 1180 ? ['Chat', 'Scorecard', 'Analysis', 'Home'] : ['Scorecard', 'Analysis', 'Ball by ball']) {
+        if (screen) await page.getByRole('navigation').getByRole('button', { name: screen }).click();
+        await page.waitForTimeout(300); // the small score fades in over the viewer count
+        expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' ')}`), `${screen} ${width}`).toEqual([]);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${screen} ${width}`).toBeLessThanOrEqual(0);
+      }
     }
   });
 }

@@ -23,7 +23,11 @@ const fan = async (browser: Browser, name: string) => {
   await expect(page.getByRole('button', { name: `Log out ${name}` })).toBeVisible();
   return page;
 };
-const tab = (page: Page, name: string) => page.getByRole('navigation').getByRole('button', { name }).click();
+const IN_ANALYSIS: Record<string, string> = { Graphs: 'Graphs', Form: 'Form', Leaders: 'Leaderboard' };
+const tab = async (page: Page, name: string) => {
+  await page.getByRole('navigation').getByRole('button', { name: IN_ANALYSIS[name] ? 'Analysis' : name }).click();
+  if (IN_ANALYSIS[name]) await page.getByRole('group', { name: 'Analysis' }).getByRole('button', { name: IN_ANALYSIS[name] }).click();
+};
 
 test('two whole matches: the screen always equals the server’s scorecard', async ({ page, request }) => {
   test.setTimeout(90_000);
@@ -63,8 +67,8 @@ test('two fans call an over, see it scored, and see each other on the board and 
   await expect(a.getByText(/You called 0–5/)).toContainText(`${runs <= 5 ? 10 : runs <= 10 ? 3 : 0} points`);
   await expect(b.getByText(/You called 11\+/)).toContainText(`${runs > 10 ? 10 : runs > 5 ? 3 : 0} points`);
   await tab(a, 'Leaders');
-  await expect(a.locator('[data-panel=Leaders]')).toContainText('Asha (you)');
-  await expect(a.locator('[data-panel=Leaders]')).toContainText('Ravi');
+  await expect(a.locator('[data-panel=Analysis]')).toContainText('Asha (you)');
+  await expect(a.locator('[data-panel=Analysis]')).toContainText('Ravi');
 
   await Promise.all([tab(a, 'Chat'), tab(b, 'Chat')]);
   for (let i = 1; i <= 6; i++) {
@@ -87,16 +91,17 @@ test('the fan room: sides, viewers, cheers and quick messages reach other fans',
     await expect(page.getByRole('button', { name: /Chepauk Chargers/ })).toContainText('1 fan here');
     await expect(page.getByText(/^[2-9] watching/)).toBeVisible();
   }
+  await Promise.all([tab(a, 'Chat'), tab(b, 'Chat')]);
   await a.getByRole('button', { name: /Send fire/ }).click();
   await expect(b.locator('.air span')).toHaveText(['🔥']);
   await expect(b.getByRole('button', { name: /Send fire, [1-9]/ })).toBeVisible();
-  await b.getByRole('button', { name: 'Talk to other fans' }).click();
-  await tab(a, 'Chat');
   await a.getByRole('button', { name: 'Come on Bandra!' }).click();
   await expect(b.locator('.message', { hasText: 'Come on Bandra!' })).toContainText('IshaBandra');
-  await tab(b, 'Balls');
+  await tab(b, 'Home');
   for (let i = 0; i < 4; i++) { await a.getByLabel('Message', { exact: true }).fill(`one more ${i}\u2003${'and on '.repeat(30)}`); await a.getByLabel('Message', { exact: true }).press('Enter'); await expect(b.locator('.message', { hasText: `one more ${i}` })).toHaveCount(1); }
+  await expect(b.getByRole('navigation').getByRole('button', { name: 'Chat' })).toContainText('4 new');
   await tab(b, 'Chat');
+  await expect(b.getByRole('navigation').getByRole('button', { name: 'Chat' })).not.toContainText('new');
   await expect(b.locator('.message').last()).toBeInViewport({ ratio: 0.8 });
   await a.reload();
   await expect(a.getByRole('heading', { name: 'You’re with Bandra Breakers' })).toBeVisible();
@@ -122,7 +127,7 @@ test('filters, over rows, where the runs came from and form all match the balls'
   let last = (await bowl(request)).at(-1)!;
   while (!(last.innings === 2 && last.over > 5 && last.over < 15)) [last] = await bowl(request);
   await page.goto('/match/demo');
-  await tab(page, 'Balls');
+  await tab(page, 'Home');
   const { balls } = await (await request.get('/api/matches/demo')).json() as { balls: Ball[] };
   const feed = page.locator('.feed > li');
   await page.getByRole('button', { name: 'Wickets', exact: true }).click();
@@ -147,7 +152,7 @@ test('a wicket and the worm can be shared as a picture', async ({ page, request 
   // The test phone has a real share sheet, which would wait for somebody to close it.
   await page.addInitScript(() => { Navigator.prototype.canShare = () => sessionStorage.getItem('sheet') === 'yes'; Navigator.prototype.share = async (d) => { document.title = `shared ${d!.files![0].name} ${d!.files![0].size > 20_000}`; }; });
   await page.goto('/match/demo');
-  for (const [where, button] of [['Balls', page.getByRole('button', { name: `Share: ${last.wicket.player} is out` }).first()], ['Graphs', page.getByRole('button', { name: 'Share this graph' })]] as const) {
+  for (const [where, button] of [['Home', page.getByRole('button', { name: `Share: ${last.wicket.player} is out` }).first()], ['Graphs', page.getByRole('button', { name: 'Share this graph' })]] as const) {
     await tab(page, where);
     const [file] = await Promise.all([page.waitForEvent('download'), button.click()]);
     expect(file.suggestedFilename()).toMatch(/^gullycast-.+\.png$/);
@@ -165,7 +170,7 @@ test('a boundary bursts over the screen once, and never for a ball already bowle
   while (!boundary()) [last] = await bowl(request);
   await page.goto('/match/demo');
   await expect(page.locator('.last-ball span')).toHaveText(last.commentary);
-  await expect(page.locator('.board')).toContainText('Live');
+  await expect(page.locator('.fresh')).toContainText('Live');
   await page.waitForTimeout(500);
   await expect(page.locator('.burst')).toHaveCount(0);
   do [last] = await bowl(request); while (!boundary());
@@ -210,10 +215,11 @@ test('the worst names and messages do not break a small phone', async ({ browser
     await a.getByLabel('Message', { exact: true }).press('Enter');
     await expect(a.getByLabel('Messages')).toContainText(text);
   }
+  await tab(a, 'Home');
   await expect(a.getByRole('button', { name: /6–10/ })).toBeEnabled();
   await a.getByRole('button', { name: /6–10/ }).click();
   await expect(a.getByText(/You’re in/)).toBeVisible();
-  for (const t of ['Chat', 'Graphs', 'Leaders', 'Scorecard', 'Form', 'Balls', 'Ask']) {
+  for (const t of ['Chat', 'Graphs', 'Leaders', 'Scorecard', 'Form', 'Home']) {
     await tab(a, t);
     expect(await a.evaluate(() => document.documentElement.scrollWidth - innerWidth), t).toBeLessThanOrEqual(0);
     await a.screenshot({ path: `.local/worst-${t}.png` });
@@ -295,6 +301,7 @@ test('fan rooms: an invite brings a friend in, and talk stays in the room', asyn
 
 test('the emoji bar fits small phones once the counts are big', async ({ page }) => {
   await page.goto('/match/demo');
+  await tab(page, 'Chat');
   await expect(page.getByRole('button', { name: /Send fire/ })).toBeEnabled();
   await page.evaluate(() => document.querySelectorAll('.cheers small').forEach((s) => { s.textContent = '888K'; }));
   for (const width of [320, 360, 384, 430]) {

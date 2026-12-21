@@ -20,7 +20,7 @@ const errorText = (e: unknown) => (e instanceof ApiError ? e.message : 'Somethin
 
 interface Mine { cycle: number; innings: number; over: number; bucket: Bucket; points: number | null; overRuns: number | null; status: 'scored' | 'void' | 'pending' }
 
-export function Predict({ match, id, needLogin }: { match: LiveMatch; id: string; needLogin: NeedLogin }) {
+export function Predict({ match, id, needLogin, onLeaders }: { match: LiveMatch; id: string; needLogin: NeedLogin; onLeaders: () => void }) {
   const session = useSession();
   const { open, card, data } = match;
   const [mine, setMine] = useState<Mine[]>([]);
@@ -56,7 +56,7 @@ export function Predict({ match, id, needLogin }: { match: LiveMatch; id: string
   const newInnings = open.innings !== now?.number || open.cycle !== card.cycle;
 
   return (
-    <Page title={`Call over ${open.over}${newInnings ? (open.innings === 2 ? ' of the chase' : ' of the next match') : ''}`} className="predict">
+    <Page title={`Call over ${open.over}${newInnings ? (open.innings === 2 ? ' of the chase' : ' of the next match') : ''}`} className="predict" extra={<button className="plain" onClick={onLeaders}>Leaderboard</button>}>
       <div className="buckets" role="group" aria-label={`Runs in over ${open.over}`}>
         {BUCKETS.map((b) => (
           <button key={b} disabled={busy || !!picked || match.status !== 'live'} aria-pressed={picked?.bucket === b} onClick={() => void pick(b)}>
@@ -95,8 +95,10 @@ export function Leaders({ match }: { match: LiveMatch }) {
 
 const FILTERS = ['All', 'Wickets', 'Boundaries', 'Milestones', 'Overs'] as const;
 
+const FEW = 8;
+
 export function Feed({ match }: { match: LiveMatch }) {
-  const [show, setShow] = useState(24);
+  const [show, setShow] = useState(FEW);
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('All');
   const every = match.data?.balls;
   const marks = useMemo(() => milestones(every ?? []), [every]);
@@ -121,13 +123,7 @@ export function Feed({ match }: { match: LiveMatch }) {
   };
   return (
     <Page title="Ball by ball">
-      <div className="pick" role="group" aria-label="Show">{FILTERS.map((f) => <button key={f} className="pill" aria-pressed={filter === f} onClick={() => { setFilter(f); setShow(24); }}>{f}</button>)}</div>
-      {summary && filter === 'All' && (
-        <div className="summary">
-          <h3>{summary.innings === 1 ? 'First innings' : 'Last match'}: {summary.headline}</h3>
-          <ul>{summary.highlights.map((h) => <li key={h}>{h}</li>)}</ul>
-        </div>
-      )}
+      <div className="pick" role="group" aria-label="Show">{FILTERS.map((f) => <button key={f} className="pill" aria-pressed={filter === f} onClick={() => { setFilter(f); setShow(f === 'All' ? FEW : 24); }}>{f}</button>)}</div>
       {recent.length === 0 && <p className="empty">{filter === 'All' || filter === 'Overs' ? 'The players are walking out. The first ball is seconds away.' : `No ${filter.toLowerCase()} yet in this match.`}</p>}
       {filter === 'Overs' ? match.card.innings.toReversed().map((inn) => <OverRows key={inn.number} inn={inn} />) : <div className="feed-window"><ol className="feed" ref={list}>
         {recent.map((b) => (
@@ -140,6 +136,12 @@ export function Feed({ match }: { match: LiveMatch }) {
         ))}
       </ol></div>}
       {filter !== 'Overs' && balls.length > show && <button className="plain" onClick={() => setShow(show + 48)}>Show earlier balls</button>}
+      {summary && filter === 'All' && (
+        <div className="summary">
+          <h3>{summary.innings === 1 ? 'First innings' : 'Last match'}: {summary.headline}</h3>
+          <ul>{summary.highlights.map((h) => <li key={h}>{h}</li>)}</ul>
+        </div>
+      )}
     </Page>
   );
 }
@@ -155,33 +157,42 @@ function OverRows({ inn }: { inn: Innings }) {
   );
 }
 
+/** One innings at a time, starting with the one being played. */
 export function Card({ match }: { match: LiveMatch }) {
+  const { card, data } = match;
+  const [chosen, setChosen] = useState<number | null>(null);
+  const inn = card.innings.find((n) => n.number === chosen) ?? card.innings.at(-1);
+  if (!data || !inn) return <Page title="Scorecard"><p className="empty">The scorecard starts with the first ball.</p></Page>;
   return (
     <Page title="Scorecard">
-      {match.card.innings.length === 0 && <p className="empty">The scorecard starts with the first ball.</p>}
-      {match.card.innings.toReversed().map((inn) => <InningsCard key={inn.number} inn={inn} balls={match.data!.balls.filter((b) => b.innings === inn.number)} />)}
+      <div className="pick" role="group" aria-label="Innings">{card.innings.map((n) => <button key={n.number} className="pill" aria-pressed={n === inn} onClick={() => setChosen(n === card.innings.at(-1) ? null : n.number)}>{n.battingTeam}</button>)}</div>
+      <InningsCard inn={inn} balls={data.balls.filter((b) => b.innings === inn.number)} side={inn.battingTeam === data.match.teamA ? 'a' : 'b'} />
     </Page>
   );
 }
 
-function InningsCard({ inn, balls }: { inn: Innings; balls: Ball[] }) {
+function InningsCard({ inn, balls, side }: { inn: Innings; balls: Ball[]; side: 'a' | 'b' }) {
   const caught = fielding(balls);
-  const extras = Object.values(inn.extras).reduce((a, b) => a + b, 0);
+  const { wide, noball, bye, legbye } = inn.extras;
+  const kinds = [[bye, 'b'], [legbye, 'lb'], [noball, 'nb'], [wide, 'w']].filter(([n]) => n).map(([n, k]) => `${k} ${n}`).join(', ');
   return (
-    <div className="innings">
-      <h3>{inn.battingTeam} <b>{inn.runs}/{inn.wickets}</b> <small>({oversText(inn.legalBalls)} overs)</small></h3>
-      <table>
-        <thead><tr><th scope="col">Batter</th><th scope="col"><abbr title="Runs">R</abbr></th><th scope="col"><abbr title="Balls">B</abbr></th><th scope="col">4s</th><th scope="col">6s</th><th scope="col"><abbr title="Strike rate">SR</abbr></th></tr></thead>
-        <tbody>{inn.batters.map((b) => <tr key={b.name}><th scope="row">{b.name}<small>{b.out ?? 'not out'}</small></th><td><b>{b.runs}</b></td><td>{b.balls}</td><td>{b.fours}</td><td>{b.sixes}</td><td>{strikeRate(b.runs, b.balls).toFixed(1)}</td></tr>)}</tbody>
+    <div className="innings" data-side={side}>
+      <h3>{inn.battingTeam} <small>{inn.number === 1 ? 'First innings' : 'Chasing ' + inn.target}</small></h3>
+      <table className="batting">
+        <thead><tr><th scope="col">Batting</th><th scope="col"><abbr title="Runs">R</abbr></th><th scope="col"><abbr title="Balls">B</abbr></th><th scope="col">4s</th><th scope="col">6s</th><th scope="col"><abbr title="Strike rate">SR</abbr></th></tr></thead>
+        <tbody>{inn.batters.map((b) => <tr key={b.name} data-in={!b.out && !inn.complete || undefined}><th scope="row"><div><span>{b.name}</span><small>{b.out ?? 'not out'}</small></div></th><td><b>{b.runs}</b></td><td>{b.balls}</td><td>{b.fours}</td><td>{b.sixes}</td><td>{strikeRate(b.runs, b.balls).toFixed(1)}</td></tr>)}</tbody>
+        <tfoot>
+          <tr><th scope="row"><div><span>Extras</span><small>{kinds && `(${kinds})`}</small></div></th><td><b>{wide + noball + bye + legbye}</b></td><td colSpan={4} /></tr>
+          <tr className="sum-up"><th scope="row"><div><span>Total</span><small>{oversText(inn.legalBalls)} overs, {runRate(inn.runs, inn.legalBalls).toFixed(2)} an over</small></div></th><td colSpan={5}><b>{inn.runs}/{inn.wickets}</b></td></tr>
+        </tfoot>
       </table>
-      <p className="hint">Extras {extras}: {inn.extras.wide} wide, {inn.extras.noball} no-ball, {inn.extras.bye} bye, {inn.extras.legbye} leg-bye</p>
       {inn.fallOfWickets.length > 0 && <><h4>Fall of wickets</h4><ol className="fall">{inn.fallOfWickets.map((f) => <li key={f.wickets}><b>{f.wickets}-{f.runs}</b> <small>{f.player}, {f.overs} ov</small></li>)}</ol></>}
-      <table>
-        <thead><tr><th scope="col">Bowler</th><th scope="col"><abbr title="Overs">O</abbr></th><th scope="col"><abbr title="Maidens">M</abbr></th><th scope="col"><abbr title="Runs">R</abbr></th><th scope="col"><abbr title="Wickets">W</abbr></th><th scope="col"><abbr title="Economy">Econ</abbr></th><th scope="col"><abbr title="Dot balls">Dots</abbr></th></tr></thead>
+      <table className="bowling">
+        <thead><tr><th scope="col">Bowling</th><th scope="col"><abbr title="Overs">O</abbr></th><th scope="col"><abbr title="Maidens">M</abbr></th><th scope="col"><abbr title="Runs">R</abbr></th><th scope="col"><abbr title="Wickets">W</abbr></th><th scope="col"><abbr title="Economy">Econ</abbr></th><th scope="col"><abbr title="Dot balls">Dots</abbr></th></tr></thead>
         <tbody>{inn.bowlers.map((b) => <tr key={b.name}><th scope="row">{b.name}</th><td>{oversText(b.legalBalls)}</td><td>{b.maidens}</td><td>{b.runs}</td><td><b>{b.wickets}</b></td><td>{runRate(b.runs, b.legalBalls).toFixed(1)}</td><td>{dotPercent(balls, b.name)}%</td></tr>)}</tbody>
       </table>
       {caught.length > 0 && <table>
-        <thead><tr><th scope="col">Fielder</th><th scope="col">Catches</th><th scope="col">Run-outs</th><th scope="col">Stumpings</th></tr></thead>
+        <thead><tr><th scope="col">Fielding</th><th scope="col">Catches</th><th scope="col">Run-outs</th><th scope="col">Stumpings</th></tr></thead>
         <tbody>{caught.map((f) => <tr key={f.name}><th scope="row">{f.name}</th><td>{f.catches}</td><td>{f.runOuts}</td><td>{f.stumpings}</td></tr>)}</tbody>
       </table>}
     </div>
@@ -301,7 +312,7 @@ export function Ask({ id, needLogin }: { id: string; needLogin: NeedLogin }) {
         {log.map((x, i) => <div key={log.length - i} className={`answer ${x.ok ? '' : 'refused'}`}><p className="q">{x.q}</p><p>{x.a}</p></div>)}
       </div>
       {log.length === 0 && <ul className="suggest">{SUGGESTIONS.map((s) => <li key={s}><button type="button" className="plain" onClick={() => void ask(s)}>{s}</button></li>)}</ul>}
-      <p className="hint">Every number is counted from the balls bowled. If the match data can’t answer, it says so.</p>
+      {log.length > 0 && <p className="hint">Every number is counted from the balls bowled. If the match data can’t answer, it says so.</p>}
     </Page>
   );
 }

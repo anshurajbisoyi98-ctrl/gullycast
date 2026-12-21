@@ -10,16 +10,17 @@ A live cricket match centre. Every ball appears the moment it is bowled, the one
 
 ## What it looks like
 
-![The match centre on a computer: the scoreboard on the left, win chance and graphs in the middle, and the fan room with emoji floating up on the right](docs/images/match.webp)
+![The match centre on a computer: the scoreboard on the left, win chance and the ball-by-ball list in the middle, and the fan room with emoji floating up on the right](docs/images/match.webp)
 
 These pictures are from a local copy with test fans.
 
 Pick your side and see how the room is split. Tap an emoji and it floats up on every fan's screen. A wicket turns the board cherry and a six turns it green, until the next ball.
 
 <p align="center">
-  <img alt="The match on a phone: scoreboard, win chance, and a row of emoji to tap at the bottom" src="docs/images/phone.webp" width="32%">
-  <img alt="Graphs on a phone: run rate against the rate needed, runs in each over, and both innings compared" src="docs/images/graphs.webp" width="32%">
-  <img alt="The fan room on a phone: messages tagged with each fan's team, with wickets and sixes among them" src="docs/images/room.webp" width="32%">
+  <img alt="The match on a phone: the scoreboard, and a bar at the bottom with Home, Chat, Scorecard and Analysis" src="docs/images/phone.webp" width="24%">
+  <img alt="Graphs on a phone: run rate against the rate needed, runs in each over, and both innings compared" src="docs/images/graphs.webp" width="24%">
+  <img alt="The scorecard on a phone: one innings, with every batter, how they got out, and the total" src="docs/images/scorecard.webp" width="24%">
+  <img alt="The fan room on a phone: messages tagged with each fan's team, with wickets and sixes among them" src="docs/images/room.webp" width="24%">
 </p>
 
 ## What it does

@@ -6,7 +6,7 @@ One real object, shown like a product: the match ball. Everything around it is q
 
 The front page asks what every fan asks, "What's the score?", and answers it with the live number. The ball beside it turns each time a ball is bowled: a push for a single, a rip for a six. You can catch it and flick it.
 
-The match page is a tool, so the ball stays off it. It is a night match in a full room: score on the left, graphs in the middle, the fans on the right.
+The match page is a tool, so the ball stays off it. It is a night match in a full room: score on the left, one list at a time in the middle, the fans on the right. On a phone each of those is its own screen, one tap apart.
 
 ## Colour
 
@@ -33,7 +33,7 @@ One family, Anek Latin, drawn by Ek Type in Mumbai. We host it ourselves as one 
 
 ## Shape
 
-Round things are balls or buttons. The board has a 28 px corner, cards inside it are smaller. On the match page each part is a card with a 24 px corner and one thin line around it. The board also glows in the batting team's colour.
+Round things are balls or buttons. The board has a 28 px corner, cards inside it are smaller. On the match page each part is a flat card with a 20 px corner and one thin line around it.
 
 ## Motion
 
@@ -42,7 +42,7 @@ Each movement shows something that changed:
 - Digits roll to their new value.
 - The ball turns when a ball is bowled, slows down by itself, and stops drawing when it is still or off screen.
 - A new ball in the feed pushes the others down.
-- The tab marker slides to where you tapped.
+- The marker behind the chosen section slides to where you tapped.
 - Emoji float up the right-hand side when any fan taps one, never more than 40 at once.
 - A four or six bursts over the page for under two seconds. It lets taps through, and never plays for a ball already bowled, over a sheet, or while someone types.
 - The sign-in sheet comes up from the bottom, follows your finger, and can be thrown away.
@@ -53,7 +53,7 @@ Nothing fades in on scroll. Nothing blocks a tap while it moves. With reduced mo
 
 - Text meets 4.5:1 contrast in both themes. Colour is never the only sign: a wicket also says W, a four also says 4.
 - Touch targets are at least 44 px.
-- Below 1180 px the page is one column, with seven tabs and a row of emoji fixed at the bottom. Above that it is three columns, and the graphs, Ask and chat are always open.
+- Below 1180 px there is a bar at the bottom with four places to go: Home, Chat, Scorecard and Analysis. Each is one screen with one job, and the bar shows how many messages you have not read. Above that width it is three columns, with the chat always open.
 - If the browser has no WebGL, a picture of the ball stands in.
 - Long names, long words and other scripts wrap. They never push the page sideways.
 

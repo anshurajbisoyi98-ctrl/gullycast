@@ -15,7 +15,7 @@ export function Freshness({ match }: { match: LiveMatch }) {
   return <p className={`fresh ${status}`}><span className="lamp" aria-hidden="true" />{text}</p>;
 }
 
-export function Board({ match, heading: Heading = 'h1' }: { match: LiveMatch; heading?: 'h1' | 'h2' }) {
+export function Board({ match, heading: Heading = 'h1', fresh = true }: { match: LiveMatch; heading?: 'h1' | 'h2'; fresh?: boolean }) {
   const { card, lastBall, data, status } = match;
   const inn = card.innings.at(-1);
   const [slow, setSlow] = useState(false);
@@ -44,7 +44,7 @@ export function Board({ match, heading: Heading = 'h1' }: { match: LiveMatch; he
 
   return (
     <section className="board" aria-label="Scoreboard" data-mood={mood} data-side={inn.battingTeam === data.match.teamA ? 'a' : 'b'}>
-      <Freshness match={match} />
+      {fresh && <Freshness match={match} />}
       <p className="sr">{inn.battingTeam} {inn.runs} for {inn.wickets} after {oversText(inn.legalBalls)} overs. Run rate {runRate(inn.runs, inn.legalBalls).toFixed(2)}.</p>
       <div className="board-top">
         <Heading className="board-team">{inn.battingTeam}</Heading>

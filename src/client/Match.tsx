@@ -1,12 +1,13 @@
 import { LazyMotion, MotionConfig } from 'motion/react';
 import * as m from 'motion/react-m';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { oversText } from '../shared/scoring.ts';
 import { setSession, useSession } from './api.ts';
-import { Board } from './Board.tsx';
+import { Board, Freshness } from './Board.tsx';
 import { Celebrate, SoundSwitch } from './Celebrate.tsx';
 import { Cheers, Sides, Watching } from './Crowd.tsx';
 import { Graphs, WinChance } from './Graphs.tsx';
+import { Icon } from './icons.tsx';
 import { Login } from './Login.tsx';
 import { Ask, Card, Chat, Feed, Leaders, Predict } from './panels.tsx';
 import { Roll } from './Score.tsx';
@@ -15,7 +16,21 @@ import { type LiveMatch, useMatch } from './useMatch.ts';
 import { WicketAlerts } from './WicketAlerts.tsx';
 
 const features = () => import('./motion.ts').then((x) => x.default);
-const TABS = ['Balls', 'Chat', 'Graphs', 'Ask', 'Scorecard', 'Form', 'Leaders'] as const;
+const TABS = [['Home', 'home'], ['Chat', 'talk'], ['Scorecard', 'card'], ['Analysis', 'bars']] as const;
+type Tab = (typeof TABS)[number][0];
+const PARTS = ['Graphs', 'Form', 'Leaders'] as const;
+
+const small = matchMedia('(max-width: 1179px)');
+const useSmall = () => useSyncExternalStore((f) => { small.addEventListener('change', f); return () => small.removeEventListener('change', f); }, () => small.matches);
+
+/** Messages from other fans since this one last had the chat open. */
+function useUnread(match: LiveMatch, open: boolean, me?: number) {
+  const chat = match.data?.chat ?? [], room = match.seat?.room;
+  const newest = chat.reduce((t, m) => Math.max(t, m.ts), 0);
+  const [read, setRead] = useState({ room, upTo: Infinity });
+  useEffect(() => { if (open || read.room !== room || read.upTo === Infinity && newest) setRead({ room, upTo: newest }); }, [open, newest, room]);
+  return chat.filter((m) => m.ts > read.upTo && m.userId !== me).length;
+}
 
 /** Speaks wickets and the end of each over. Every ball would be noise. */
 function Announcer({ match }: { match: LiveMatch }) {
@@ -40,22 +55,19 @@ export function Match({ id }: { id: string }) {
   const match = useMatch(id);
   const record = useHistory(id, match.lastBall?.cycle);
   const session = useSession();
-  const [tab, setTab] = useState<(typeof TABS)[number]>('Balls');
+  const [tab, setTab] = useState<Tab>('Home');
   const [login, setLogin] = useState<{ then: () => void; key: number } | null>(null);
   const needLogin = (then: () => void) => setLogin({ then, key: Date.now() });
   const board = useRef<HTMLSpanElement>(null);
   const [past, setPast] = useState(false);
   // Once the big score has scrolled away, a small one takes its place in the bar.
   useEffect(() => { const o = new IntersectionObserver(([e]) => setPast(!e.isIntersecting && e.boundingClientRect.top < 0), { rootMargin: '-56px 0px 0px' }); o.observe(board.current!); return () => o.disconnect(); }, []);
-  const tabs = useRef<HTMLElement>(null);
-  // On a phone the sections sit under the score, so choosing one also brings it up the screen.
-  const top = useRef<HTMLDivElement>(null);
-  const show = (t: (typeof TABS)[number]) => {
-    setTab(t);
-    if (matchMedia('(max-width: 1179px)').matches) requestAnimationFrame(() => top.current!.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
-  };
-  // Six tabs do not fit a small phone, so the chosen one is brought into view.
-  useEffect(() => { const b = tabs.current!.querySelector<HTMLElement>('[aria-current]')!; tabs.current!.scrollTo({ left: b.offsetLeft - (tabs.current!.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' }); }, [tab]);
+  const [part, setPart] = useState<(typeof PARTS)[number]>('Graphs');
+  const phone = useSmall();
+  // On a computer the chat is always open beside the match, so it needs no tab.
+  const on: Tab = !phone && tab === 'Chat' ? 'Home' : tab;
+  const unread = useUnread(match, on === 'Chat', session?.user.id);
+  const show = (t: Tab) => { setTab(t); if (phone) scrollTo({ top: 0, behavior: 'instant' }); };
   const inn = match.card.innings.at(-1);
   useEffect(() => { document.title = inn ? `${inn.runs}/${inn.wickets} (${oversText(inn.legalBalls)}) ${inn.battingTeam} | Gullycast` : 'Live match | Gullycast'; }, [inn]);
 
@@ -65,36 +77,35 @@ export function Match({ id }: { id: string }) {
       <header className="bar">
         <a href="/" className="brand">Gullycast</a>
         <Watching match={match} />
-        {inn && <p className="mini" data-shown={past || undefined} aria-hidden="true"><b><Roll value={`${inn.runs}/${inn.wickets}`} /></b> {oversText(inn.legalBalls)}</p>}
+        {inn && <p className="mini" data-shown={past || (phone && on !== 'Home') || undefined} aria-hidden="true"><b><Roll value={`${inn.runs}/${inn.wickets}`} /></b> {oversText(inn.legalBalls)}</p>}
         {session ? <button className="plain" onClick={() => setSession(null)}>Log out {session.user.name}</button> : <button className="plain" onClick={() => needLogin(() => {})}>Log in</button>}
       </header>
-      <main className="match" data-tab={tab}>
-        <div className="score"><Board match={match} /><span ref={board} className="gone-past" /></div>
-        <WinChance match={match} />
+      <main className="match" data-tab={on}>
+        <h1 className="sr">{match.data ? `${match.data.match.teamA} v ${match.data.match.teamB}, live` : 'Live match'}</h1>
+        <Freshness match={match} />
         <Sides match={match} />
-        <div className="call-over">
-          <Predict match={match} id={id} needLogin={needLogin} />
-          <WicketAlerts id={id} needLogin={needLogin} />
-          <SoundSwitch />
-        </div>
+        <div className="score"><Board match={match} fresh={false} heading="h2" /><span ref={board} className="gone-past" /></div>
+        <WinChance match={match} />
+        <div className="call-over"><Predict match={match} id={id} needLogin={needLogin} onLeaders={() => { setPart('Leaders'); show('Analysis'); }} /></div>
+        <div className="ask-match"><Ask id={id} needLogin={needLogin} /></div>
         <div className="middle">
-          <Middle match={match} past={record} />
-          <div ref={top} className="top" />
-          <m.nav layoutRoot layoutScroll className="tabs" aria-label="Match sections" ref={tabs}>
-            {TABS.map((t) => <button key={t} aria-current={tab === t ? 'true' : undefined} data-tab={t} onClick={() => show(t)}>{tab === t && <m.span layoutId="tab" layoutDependency={tab} className="thumb" transition={{ type: 'spring', bounce: 0, visualDuration: 0.28 }} />}<span>{t}</span></button>)}
+          <m.nav layoutRoot layoutScroll className="tabs" aria-label="Match sections">
+            {TABS.map(([t, icon]) => <button key={t} aria-current={on === t ? 'true' : undefined} data-tab={t} onClick={() => show(t)}>
+              {on === t && <m.span layoutId="tab" layoutDependency={on} className="thumb" transition={{ type: 'spring', bounce: 0, visualDuration: 0.28 }} />}
+              <span className="symbol"><Icon name={icon} />{t === 'Chat' && unread > 0 && <b>{unread > 99 ? '99+' : unread}<span className="sr"> new</span></b>}</span>
+              <span>{t === 'Home' && !phone ? 'Ball by ball' : t}</span>
+            </button>)}
           </m.nav>
           <div id="panels" tabIndex={-1} />
-          <div data-panel="Graphs"><Graphs match={match} /></div>
-          <div data-panel="Balls"><Feed match={match} /></div>
+          <div data-panel="Home"><Feed match={match} /></div>
           <div data-panel="Scorecard"><Card match={match} /></div>
-          <div data-panel="Form"><Form match={match} past={record} /></div>
-          <div data-panel="Leaders"><Leaders match={match} /></div>
+          <div data-panel="Analysis">
+            <div className="pick" role="group" aria-label="Analysis">{PARTS.map((p) => <button key={p} className="pill" aria-pressed={part === p} onClick={() => setPart(p)}>{p === 'Leaders' ? 'Leaderboard' : p}</button>)}</div>
+            {part === 'Graphs' ? <><Graphs match={match} /><Middle match={match} past={record} /></> : part === 'Form' ? <Form match={match} past={record} /> : <Leaders match={match} />}
+          </div>
         </div>
-        <div data-panel="Ask"><Ask id={id} needLogin={needLogin} /></div>
-        <div className="room">
-          <div data-panel="Chat"><Chat match={match} id={id} needLogin={needLogin} /></div>
-          <Cheers match={match} onTalk={() => show('Chat')} />
-        </div>
+        <div className="extras"><WicketAlerts id={id} needLogin={needLogin} /><SoundSwitch /></div>
+        <div className="room"><Chat match={match} id={id} needLogin={needLogin} /><Cheers match={match} /></div>
       </main>
       <Announcer match={match} />
       <Celebrate match={match} />
