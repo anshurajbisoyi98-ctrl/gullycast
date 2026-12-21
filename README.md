@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/anshurajbisoyi98-ctrl/gullycast/actions/workflows/ci.yml/badge.svg)](https://github.com/anshurajbisoyi98-ctrl/gullycast/actions/workflows/ci.yml)
 
+**Live: [gullycast.16-178-76-147.sslip.io](https://gullycast.16-178-76-147.sslip.io)**
+
 A live cricket match centre. Every ball appears the moment it is bowled, the ones you missed come back when your network does, and answers about the match are counted, never guessed. The demo match never stops.
 
 ![The landing page: the question "What's the score?" beside a red cricket ball, with the live score under it](docs/images/landing.webp)
@@ -72,7 +74,7 @@ The shared fan login has shared limits: one prediction an over and 5 messages pe
 | M5 Chat, rate limit, moderation | Done |
 | M6 AI commentary and Ask the match | Done |
 | M7 Phone layout, loading, empty and error states, accessibility | Done |
-| G1 Two instances over Redis | Done and tested on one machine |
+| G1 Two instances over Redis | Done. The live site runs two copies of the server |
 | G2 Innings summary | Done |
 | Bonus: wicket alerts | Works in Chrome on a Mac and on Android. Not yet tried on an iPhone |
 | Bonus: offline scorecard | Works in Chrome on Android. Not yet tried on an iPhone |
@@ -125,7 +127,7 @@ pnpm test:load http://localhost:3000
 
 ## Deploy
 
-Everything on Railway, at one address: [docs/DEPLOY.md](docs/DEPLOY.md).
+One AWS server runs everything with Docker Compose, two copies of the app included: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## AI usage log
 

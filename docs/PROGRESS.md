@@ -8,6 +8,6 @@
 | Voice Ask | Answers read aloud in Chrome on a Mac. Tried by hand on an Android phone, where the free limit on the natural voice had run out |
 | AI with real models | Groq and Gemini tested on questions, moderation (English, Hindi, Hinglish), commentary and summaries: `pnpm test:ai` |
 | On a real phone | Tested over USB on a Samsung Galaxy A36, Android 16, Chrome 159: ball, predictions, chat, Ask, tabs, and the saved scorecard with no connection. No iPhone yet |
-| Live site | Not deployed. Railway steps are ready: see [DEPLOY.md](DEPLOY.md) |
+| Live site | https://gullycast.16-178-76-147.sslip.io, on AWS in Sydney. The 50-fan test passes: see [DEPLOY.md](DEPLOY.md) |
 
-**Next:** deploy, set the keys, then run `pnpm test:load https://<site>` and try voice and alerts on an iPhone.
+**Next:** try voice and alerts on an iPhone.
