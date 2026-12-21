@@ -321,6 +321,22 @@ describe('AI', () => {
     expect(await ask('who will win?', fan.token)).toMatchObject({ answered: false });
   });
 
+  test('answers are read out by the natural voice, and nothing else is', async () => {
+    model.state.mode = 'good';
+    const fan = await newFan(a.url);
+    const { say } = await ask('Who is the top scorer?', fan.token);
+    const speak = (body: unknown, token?: string) => fetch(`${a.url}/api/speak`, { method: 'POST', headers: { 'content-type': 'application/json', ...(token && { authorization: `Bearer ${token}` }) }, body: JSON.stringify(body) });
+    const res = await speak(say, fan.token);
+    expect(res.status).toBe(200);
+    expect((await res.arrayBuffer()).byteLength).toBe(9602);
+    expect(model.state.said).toEqual([say.text]);
+    expect((await speak(say)).status).toBe(401);
+    expect((await speak({ ...say, text: 'Read my essay' }, fan.token)).status).toBe(400);
+    model.state.mode = 'down';
+    expect((await speak(say, fan.token)).status).toBe(503);
+    model.state.mode = 'good';
+  });
+
   test('a dead or hanging model does not slow the feed, block chat or stop Ask', async () => {
     const fan = await newFan(a.url), f = new Fan(a.url);
     await f.open();

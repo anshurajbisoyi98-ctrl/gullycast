@@ -105,13 +105,18 @@ export const range = (from: number, to: number) => Array.from({ length: to - fro
 
 /** Stands in for the model provider, so AI guardrails can be tested against a model that lies. */
 export async function fakeModel(port: number) {
-  const state = { mode: 'good' as 'good' | 'lies' | 'hang' | 'down', calls: 0 };
+  const state = { mode: 'good' as 'good' | 'lies' | 'hang' | 'down', calls: 0, said: [] as string[] };
   const server: Server = createServer(async (req, res) => {
     state.calls++;
     let raw = '';
     for await (const c of req) raw += c;
     if (state.mode === 'hang') return;
     if (state.mode === 'down') return void res.writeHead(503).end();
+    if (req.url!.includes('-tts:')) {
+      state.said.push(JSON.parse(raw).contents[0].parts[0].text);
+      const piece = `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { data: Buffer.alloc(4801, 1).toString('base64') } }] } }] })}\r\n\r\n`;
+      return void res.writeHead(200, { 'content-type': 'text/event-stream' }).end(piece + piece);
+    }
     const [system, user] = JSON.parse(raw).messages.map((m: { content: string }) => m.content);
     const data = JSON.parse(user);
     const lies = state.mode === 'lies';
@@ -126,5 +131,5 @@ export async function fakeModel(port: number) {
     res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(out) } }] }));
   });
   await new Promise<void>((r) => server.listen(port, '127.0.0.1', r));
-  return { state, env: { LLM_API_KEY: 'test', LLM_BASE_URL: `http://127.0.0.1:${port}`, LLM_MODEL: 'fake' }, close: () => { server.closeAllConnections(); server.close(); } };
+  return { state, env: { LLM_API_KEY: 'test', LLM_BASE_URL: `http://127.0.0.1:${port}`, LLM_MODEL: 'fake', LLM_ORDER: 'custom', GEMINI_API_KEY: 'test', SPEECH_BASE_URL: `http://127.0.0.1:${port}` }, close: () => { server.closeAllConnections(); server.close(); } };
 }

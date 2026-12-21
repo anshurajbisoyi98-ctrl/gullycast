@@ -8,7 +8,7 @@ import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Ball, MatchInfo } from '../shared/types.ts';
 import { askTheMatch } from './ask.ts';
-import { login, signup, type User, userFromHeader } from './auth.ts';
+import { login, seal, sealed, signup, type User, userFromHeader } from './auth.ts';
 import { allow } from './bus.ts';
 import { postChat, recentChat } from './chat.ts';
 import { query } from './db.ts';
@@ -16,6 +16,7 @@ import { ballsAfter } from './hub.ts';
 import { leaderboard, myPredictions, predict } from './predictions.ts';
 import { isPushEndpoint, pushKey } from './push.ts';
 import { bowl, currentCard } from './simulator.ts';
+import { speak, speechEnabled, spoken } from './speech.ts';
 import { latestSummary } from './summary.ts';
 
 class HttpError extends Error {
@@ -34,6 +35,7 @@ const Login = z.object({ email: Email, password: z.string().min(1).max(200) });
 const Predict = z.object({ innings: z.number().int().min(1).max(2), over: z.number().int().min(1).max(20), bucket: z.enum(['0-5', '6-10', '11+']) });
 const Chat = z.object({ text: z.string().trim().min(1, 'Write a message first').max(280, 'Keep it under 280 characters') });
 const Ask = z.object({ question: z.string().trim().min(1, 'Ask a question first').max(300, 'Keep it under 300 characters') });
+const Speak = z.object({ text: z.string().min(1).max(1000), seal: z.string().max(64) });
 const Simulate = z.object({ balls: z.number().int().min(1).max(30).default(1) });
 const Subscription = z.object({
   endpoint: z.string().max(1000).refine(isPushEndpoint, 'Not a known push service'),
@@ -178,7 +180,18 @@ export async function buildApp() {
     const match = await findMatch(req.params.id);
     await limit(`ask:${user.id}`, 30, 60_000, 'That is a lot of questions. Wait a minute and ask again.');
     const { seq, card } = await currentCard(match.id);
-    return { ...(await askTheMatch(question, card)), asOfSeq: seq };
+    const r = await askTheMatch(question, card);
+    const text = spoken(r.answer);
+    return { ...r, asOfSeq: seq, say: { text, ...(speechEnabled() && { seal: seal(text) }) } };
+  });
+  app.post('/api/speak', async (req: Req, reply) => {
+    const user = await needUser(req);
+    const { text, seal } = parse(Speak, req.body);
+    if (!sealed(text, seal)) throw new HttpError(400, 'Only answers can be read out');
+    await limit(`speak:${user.id}`, 10, 60_000, 'That is a lot of listening. Wait a minute.');
+    const sound = await speak(text);
+    if (!sound) throw new HttpError(503, 'The voice is not available');
+    return reply.header('content-type', 'application/octet-stream').header('cache-control', 'no-store').send(Readable.from(sound));
   });
 
   app.post('/api/matches/:id/simulate', async (req: Req) => {

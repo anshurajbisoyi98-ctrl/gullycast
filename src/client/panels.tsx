@@ -4,6 +4,7 @@ import type { Bucket, ChatMessage, Innings } from '../shared/types.ts';
 import { api, ApiError, signedIn, useSession } from './api.ts';
 import { kindOf } from './Board.tsx';
 import type { LiveMatch } from './useMatch.ts';
+import { hush, readyVoice, type Say, say } from './voice.ts';
 
 export function Page({ title, children, extra, className = '' }: { title: string; children: ReactNode; extra?: ReactNode; className?: string }) {
   return <section className={`page ${className}`} aria-label={title}><header><h2>{title}</h2>{extra}</header>{children}</section>;
@@ -180,6 +181,8 @@ export function Ask({ id, needLogin }: { id: string; needLogin: NeedLogin }) {
   const [log, setLog] = useState<{ q: string; a: string; ok: boolean }[]>([]);
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  useEffect(() => hush, []);
   const [error, setError] = useState('');
 
   const ask = async (q: string, aloud = false) => {
@@ -188,14 +191,15 @@ export function Ask({ id, needLogin }: { id: string; needLogin: NeedLogin }) {
     setBusy(true);
     setError('');
     try {
-      const r = await api<{ answer: string; answered: boolean }>('POST', `/api/matches/${id}/ask`, { question: q });
+      const r = await api<{ answer: string; answered: boolean; say: Say }>('POST', `/api/matches/${id}/ask`, { question: q });
       setLog((l) => [{ q, a: r.answer, ok: r.answered }, ...l].slice(0, 10));
       setQuestion((now) => (now === q ? '' : now));
-      if (aloud && 'speechSynthesis' in window) speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(r.answer), { lang: 'en-IN' }));
+      if (aloud) { setSpeaking(true); void say(r.say).finally(() => setSpeaking(false)); }
     } catch (e) { setError(errorText(e)); }
     setBusy(false);
   };
   const listen = () => {
+    readyVoice();
     const r = new Recognition!();
     r.lang = 'en-IN';
     let done = false;
@@ -212,7 +216,7 @@ export function Ask({ id, needLogin }: { id: string; needLogin: NeedLogin }) {
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); void ask(question); }}>
         <label className="sr" htmlFor="ask">Your question</label>
         <input id="ask" value={question} maxLength={300} autoComplete="off" placeholder={listening ? 'Listening…' : 'Who is the top scorer?'} enterKeyHint="go" onChange={(e) => setQuestion(e.target.value)} />
-        {Recognition && <button type="button" className="plain" disabled={listening || busy} onClick={listen}>{listening ? 'Listening' : 'Speak'}</button>}
+        {Recognition && <button type="button" className="plain" disabled={listening || busy} onClick={speaking ? hush : listen}>{listening ? 'Listening' : speaking ? 'Stop' : 'Speak'}</button>}
         <button disabled={busy}>{busy ? 'Checking' : 'Ask'}</button>
       </form>
       <p className="error" role="status">{error}</p>

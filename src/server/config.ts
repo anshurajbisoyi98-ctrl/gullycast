@@ -25,5 +25,11 @@ export const config = {
   tickMs: Number(env.TICK_MS ?? 2400),
   simulate: env.SIMULATE !== 'off',
   retentionHours: Number(env.BALL_RETENTION_HOURS ?? 24),
+  speech: {
+    key: env.GEMINI_API_KEY ?? '',
+    baseUrl: (env.SPEECH_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/$/, ''),
+    models: ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'],
+    dailyCalls: Number(env.SPEECH_DAILY_CALLS ?? 1000),
+  },
   llm: { providers: providers(), dailyCalls: Number(env.LLM_DAILY_CALLS ?? 20000) },
 };

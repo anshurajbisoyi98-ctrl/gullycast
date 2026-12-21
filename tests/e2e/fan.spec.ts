@@ -108,6 +108,25 @@ test('a spoken question is asked and answered', async ({ page }) => {
   await expect(page.locator('.answer').first()).toContainText(/an over/);
 });
 
+test('the answer is read out while it arrives, and can be stopped', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>;
+    w.webkitSpeechRecognition = w.SpeechRecognition = class {
+      onresult = (_: unknown) => {}; onend = () => {};
+      start() { setTimeout(() => { this.onresult({ results: [[{ transcript: 'what is the run rate' }]] }); this.onend(); }, 50); }
+    };
+  });
+  await page.route('**/ask', async (r) => { if (r.request().method() !== 'POST') return r.continue(); const res = await r.fetch(); if (!res.ok()) return r.fulfill({ response: res }); const body = await res.json(); body.say.seal = 'x'; await r.fulfill({ response: res, json: body }); });
+  await page.route('**/api/speak', (r) => r.fulfill({ body: Buffer.alloc(24_000 * 2 * 20), headers: { 'access-control-allow-origin': '*' } }));
+  await page.goto('/match/demo');
+  await live(page);
+  await page.getByRole('button', { name: 'Ask', exact: true }).first().click();
+  await page.getByRole('button', { name: 'Speak' }).click();
+  await join(page, 'Kiran');
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await expect(page.getByRole('button', { name: 'Speak' })).toBeVisible();
+});
+
 test('a wicket push becomes a notification', async ({ page, context, baseURL }) => {
   await context.grantPermissions(['notifications']);
   await page.goto('/match/demo');

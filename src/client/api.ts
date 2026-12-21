@@ -15,6 +15,7 @@ export function setSession(s: Session | null) {
   watchers.forEach((w) => w());
 }
 export const signedIn = () => session !== null;
+export const currentSession = () => session;
 export const useSession = () => useSyncExternalStore((w) => { watchers.add(w); return () => watchers.delete(w); }, () => session);
 
 export class ApiError extends Error {

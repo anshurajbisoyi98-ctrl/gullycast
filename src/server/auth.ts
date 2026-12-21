@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { hash, verify } from '@node-rs/argon2';
 import { jwtVerify, SignJWT } from 'jose';
 import { config } from './config.ts';
@@ -25,6 +25,10 @@ const issue = async (user: User) => ({
   token: await new SignJWT({ name: user.name }).setProtectedHeader({ alg: 'HS256' }).setSubject(String(user.id)).setIssuedAt().setExpirationTime('7d').sign(secret),
   user,
 });
+
+/** Marks text as ours, so the voice only reads out answers this server wrote. */
+export const seal = (text: string) => createHmac('sha256', secret).update(`speak:${text}`).digest('hex');
+export const sealed = (text: string, mark: string) => { const a = Buffer.from(seal(text)), b = Buffer.from(mark); return a.length === b.length && timingSafeEqual(a, b); };
 
 /** Always creates a fan. Null if the email is taken. */
 export async function signup(email: string, password: string, name: string) {

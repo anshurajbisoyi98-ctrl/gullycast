@@ -6,6 +6,7 @@ import { ballFacts, matchesEvent, templateLine } from '../src/server/commentary.
 import { grounded } from '../src/server/grounding.ts';
 import { locallyAbusive } from '../src/server/moderation.ts';
 import { isPushEndpoint } from '../src/server/push.ts';
+import { spoken } from '../src/server/speech.ts';
 import { nextBall } from '../src/server/simulator.ts';
 
 const ball = (d: Partial<Ball> = {}): Ball => ({
@@ -86,4 +87,20 @@ test('push only ever goes to real push services', () => {
   expect(isPushEndpoint('https://web.push.apple.com/abc')).toBe(true);
   for (const bad of ['http://fcm.googleapis.com/x', 'https://169.254.169.254/x', 'https://fcm.googleapis.com.evil.com/x', 'https://evil.com/?fcm.googleapis.com', 'https://fcm.googleapis.com:8443/x', 'nope'])
     expect(isPushEndpoint(bad), bad).toBe(false);
+});
+
+test('answers are worded for the ear', () => {
+  const said: [string, string][] = [
+    ['Bandra Breakers are 91/2 after 10.5 overs, chasing 180.', 'Bandra Breakers are 91 for 2 after 10 overs and 5 balls, chasing 180.'],
+    ['Bandra Breakers are 88/0 after 11.0 overs.', 'Bandra Breakers are 88 for no loss after 11 overs.'],
+    ['Naveen Pillai has the best figures in this match: 1/23 from 3.0 overs.', 'Naveen Pillai has the best figures in this match: 1 for 23 from 3 overs.'],
+    ['Naveen Pillai has 0/9 from 0.4 overs, going at 13.50 an over.', 'Naveen Pillai has 0 for 9 from 4 balls, going at 13.50 an over.'],
+    ['Arnav Kelkar made 42 off 47 balls. Out: c Joel Fernando b Naveen Pillai.', 'Arnav Kelkar made 42 off 47 balls. Out: caught by Joel Fernando, bowled by Naveen Pillai.'],
+    ['Over 3, bowled by Yug Gokhale, went for 7 runs: 1 4 • 2wd W 1lb.', 'Over 3, bowled by Yug Gokhale, went for 7 runs: 1, 4, dot ball, 2 wides, wicket, 1 leg bye.'],
+    ['Over 3, bowled by Yug Gokhale, has gone for 1 run: 1 • so far.', 'Over 3, bowled by Yug Gokhale, has gone for 1 run: 1, dot ball so far.'],
+    ['Arnav Kelkar (70 off 62) and Rohit Bapat (3 off 4) are at the crease.', 'Arnav Kelkar, on 70 off 62, and Rohit Bapat, on 3 off 4, are at the crease.'],
+    ['Arnav Kelkar was the last to go, run out (Yug Gokhale), with the score on 61/1 (8.2 overs).', 'Arnav Kelkar was the last to go, run out by Yug Gokhale, with the score on 61 for 1, after 8 overs and 2 balls.'],
+    ['Arnav Kelkar has hit the most sixes in this match: 8.', 'Arnav Kelkar has hit the most sixes in this match: 8.'],
+  ];
+  for (const [written, heard] of said) expect(spoken(written)).toBe(heard);
 });
