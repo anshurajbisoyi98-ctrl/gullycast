@@ -1,0 +1,79 @@
+# Architecture
+
+## The path of one ball
+
+```mermaid
+flowchart LR
+  subgraph Instances["Identical instances"]
+    A["Instance A: API, hub, simulator (leader)"]
+    B["Instance B: API, hub, simulator (standby)"]
+  end
+  Fan1[Fans] <-->|WebSocket, HTTP| A
+  Fan2[Fans] <-->|WebSocket, HTTP| B
+  A <-->|"ball, chat, leaderboard"| R[(Redis pub/sub, rate limits)]
+  B <--> R
+  A --> P[(Postgres: balls, users, predictions, chat)]
+  B --> P
+  A -.->|"never in the ball's way"| L[Groq, Gemini]
+```
+
+1. One instance leads the simulator. If it dies, another takes over.
+2. It works out the next ball and saves it in one transaction. That transaction locks the match row, gives the ball the next `seq`, and moves the over that is open for predictions.
+3. Only a saved ball is published, through Redis, to every instance. Each hub sends it to its own fans.
+4. Everything slow comes after: scoring predictions, wicket alerts, fresh AI lines, summaries. None of it can delay a ball.
+
+One scoring engine, [`src/shared/scoring.ts`](src/shared/scoring.ts), turns balls into a scorecard on the server and in the browser, so they cannot disagree.
+
+## Replay
+
+A fan reconnects with the last `seq` they saw. The hub sends the missed balls from memory, or from Postgres if they were away longer, and holds live balls back until the fan has caught up. The last replayed ball and the switch to live happen in one turn of the event loop, so nothing can slip in between. More in [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md).
+
+## Data model
+
+```mermaid
+erDiagram
+  matches ||--o{ balls : has
+  matches ||--o{ overs : has
+  matches ||--o{ summaries : has
+  matches ||--o{ predictions : has
+  matches ||--o{ chat : has
+  matches ||--o{ push_subscriptions : has
+  users ||--o{ predictions : makes
+  users ||--o{ chat : writes
+  users ||--o{ push_subscriptions : turns_on
+```
+
+| Table | Key | What it guarantees |
+|---|---|---|
+| `matches` | `id` | Holds the last `seq` and the one over open for predictions. Its row lock puts balls and predictions in a single order |
+| `balls` | `match_id, seq` | No two balls share a `seq`. The full event is stored as it was sent |
+| `overs` | `match_id, cycle, innings, over` | Final runs of a finished over, which predictions are scored against |
+| `predictions` | unique on `match_id, cycle, innings, over, user_id` | One prediction per fan per over, even if two arrive together |
+| `chat` | `id` | Messages, with a `removed` mark for late moderation |
+| `users` | unique `email` | `role` is `fan` or `admin`, read from here on every request |
+| `summaries`, `push_subscriptions`, `enquiries`, `settings` | | Innings summaries, wicket alerts, league enquiries, generated keys |
+
+`cycle` counts how many times the demo match has started again. `seq` never resets.
+
+## The AI boundary
+
+The model never supplies a number a fan sees without a check.
+
+- **Ask:** the model only picks one of 22 fixed queries, or "unsupported". Our code runs it on the stored balls and writes the answer.
+- **Commentary and summaries:** the model sees only stored facts. A line with a name, number or event that is not in them is dropped, and a template stands.
+- **Moderation:** a word list first, then the model.
+- Every call has a time limit, a second provider and an answer that needs no model.
+
+## Trade-offs
+
+| Choice | Gain | Cost |
+|---|---|---|
+| Save before publishing | A ball that fans saw is never lost | A slow database slows the match |
+| Row lock per match | Simple, provable order | Predictions for one match queue behind each other |
+| Redis pub/sub, not a stream | Fast and simple | It can drop a message, so hubs spot gaps and refill from Postgres |
+| Fixed queries for Ask | It cannot invent a number | It cannot answer a question we did not plan for |
+| AI lines written ahead | A line on every ball, with no wait | Lines for ordinary balls repeat over a match |
+| One process for API, hub and simulator | One thing to deploy | They cannot be scaled separately yet |
+| Bearer token in local storage | Matches the contract, works across addresses | Script injection would expose it, so the page allows only its own scripts |
+
+What breaks first at 100,000 fans is in [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md). Other decisions and known limits are in [docs/DECISIONS.md](docs/DECISIONS.md).

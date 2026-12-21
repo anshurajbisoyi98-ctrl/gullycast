@@ -16,24 +16,35 @@ REDIS_URL=redis://127.0.0.1:6399 pnpm start
 
 Open http://localhost:3000. Settings are listed in [.env.example](.env.example); everything works without an LLM key, using templates and rules.
 
+## Test logins
+
+| Role | Login |
+|---|---|
+| Fan | `fan@gullycast.demo` / `cover-drive`, or sign up with any email address. It is not checked |
+| Admin | Set by `ADMIN_EMAIL` and `ADMIN_PASSWORD`. The live site's admin login is sent with the submission, not published here |
+
+The shared fan login has shared limits: one prediction an over and 5 messages per 10 seconds. To test those, sign up.
+
+## Feature status
+
+| Feature | Status |
+|---|---|
+| M1 Accounts and roles | Done |
+| M2 Live feed and scorecard | Done |
+| M3 Fan-out and reconnect replay | Done |
+| M4 Predictions and leaderboard | Done |
+| M5 Chat, rate limit, moderation | Done |
+| M6 AI commentary and Ask the match | Done |
+| M7 Phone layout, loading, empty and error states, accessibility | Done |
+| G1 Two instances over Redis | Done and tested on one machine. The free host runs only one |
+| G2 Innings summary | Done |
+| Bonus: wicket alerts | Works in Chrome on a Mac. Not yet tried on a phone |
+| Bonus: offline scorecard | Works in Chromium. Not yet tried on a phone |
+| Bonus: voice questions | Works in Chrome on a Mac. Not yet tried on a phone |
+
 ## How it fits together
 
-```mermaid
-flowchart LR
-  subgraph Instances["Two identical instances"]
-    A["Instance A: API, hub, simulator (leader)"]
-    B["Instance B: API, hub, simulator (standby)"]
-  end
-  Fan1[Fans] <-->|WebSocket, HTTP| A
-  Fan2[Fans] <-->|WebSocket, HTTP| B
-  A <-->|"ball, chat, leaderboard"| R[(Redis pub/sub, rate limits)]
-  B <--> R
-  A --> P[(Postgres: every ball, users, predictions, chat)]
-  B --> P
-  A -.->|"after the ball is out"| L[LLM]
-```
-
-A ball is written to Postgres, which gives it the next `seq` and locks the over in the same transaction. Only then is it published. Commentary, scoring of predictions and alerts happen afterwards and cannot delay it. One scoring engine, [`src/shared/scoring.ts`](src/shared/scoring.ts), runs on the server and in the browser, so the two cannot disagree.
+[ARCHITECTURE.md](ARCHITECTURE.md) has the diagram, data model and trade-offs.
 
 | Where | What |
 |---|---|
@@ -59,6 +70,7 @@ Errors are `{ "error": "..." }`: 400 bad input, 401 not logged in, 403 not allow
 | `GET /api/matches/:id/leaderboard` | |
 | `POST /api/matches/:id/chat` | 5 messages per 10 s |
 | `POST /api/matches/:id/ask` | `{ answer, answered, query, asOfSeq }` |
+| `POST /api/speak` | Reads out an answer this server wrote |
 | `POST /api/matches/:id/simulate` | Admin only. `{ balls }`, 1 to 30 |
 
 ## Check it
@@ -78,6 +90,22 @@ pnpm test:load http://localhost:3000
 ## Deploy
 
 Server on Render, site on Vercel: [docs/DEPLOY.md](docs/DEPLOY.md).
+
+## AI usage log
+
+| Where | Tool | What for |
+|---|---|---|
+| Building it | Claude Code (Claude Opus) | Wrote the code, tests and docs from the brief and my direction. The starting prompt is [MASTER_PROMPT.md](MASTER_PROMPT.md) |
+| Research | AI-assisted research report | Market and technical background in [docs/RESEARCH.md](docs/RESEARCH.md), with its sources in `docs/research` |
+| In the product | Groq (`gpt-oss-120b`, `qwen3.8-27b`) | Understanding questions, chat moderation, innings summaries |
+| In the product | Gemini (`gemini-3.5-flash-lite`) | Ball commentary, and backup for the above |
+| In the product | Gemini speech (`gemini-3.8-flash-tts` and its lite version) | Reading answers aloud |
+
+Mistakes the AI made that testing caught:
+
+- Real models kept inventing shots and field positions ("over mid-wicket"). Such lines are now dropped.
+- "How many sixes?" was refused until the query list was reworded.
+- One provider was dropped after most of its commentary failed the fact check.
 
 ## Known limits
 
