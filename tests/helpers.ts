@@ -79,8 +79,8 @@ export class Fan {
   balls: (Ball & { at: number })[] = [];
   events: { type: string; [k: string]: unknown }[] = [];
   closeCode = 0;
-  constructor(url: string, since?: number, match = 'demo', side = '') {
-    this.ws = new WebSocket(`${url.replace('http', 'ws')}/ws?matchId=${match}${since === undefined ? '' : `&since=${since}`}${side && `&side=${side}`}`);
+  constructor(url: string, since?: number, match = 'demo', side = '', room?: number) {
+    this.ws = new WebSocket(`${url.replace('http', 'ws')}/ws?matchId=${match}${since === undefined ? '' : `&since=${since}`}${side && `&side=${side}`}${room === undefined ? '' : `&room=${room}`}`);
     this.ws.on('message', (m) => {
       const e = JSON.parse(m.toString());
       if (e.type === 'ball') this.balls.push({ ...e, at: Date.now() });

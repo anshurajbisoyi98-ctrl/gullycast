@@ -6,13 +6,14 @@ import helmet from '@fastify/helmet';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { MAX_ROOMS } from '../shared/rooms.ts';
 import type { Ball, MatchInfo } from '../shared/types.ts';
 import { askTheMatch } from './ask.ts';
 import { DEMO_ADMIN, login, seal, sealed, signup, type User, userFromHeader } from './auth.ts';
 import { allow } from './bus.ts';
 import { postChat, recentChat } from './chat.ts';
 import { query } from './db.ts';
-import { ballsAfter } from './hub.ts';
+import { ballsAfter, openRooms } from './hub.ts';
 import { leaderboard, myPredictions, predict } from './predictions.ts';
 import { isPushEndpoint, pushKey } from './push.ts';
 import { bowl, currentCard } from './simulator.ts';
@@ -33,7 +34,8 @@ const Email = z.string().trim().toLowerCase().max(254).pipe(z.email('Enter a val
 const Signup = z.object({ email: Email, password: z.string().min(8, 'Use at least 8 characters').max(200), name: z.string().trim().min(1, 'Enter a name').max(40) });
 const Login = z.object({ email: Email, password: z.string().min(1).max(200) });
 const Predict = z.object({ innings: z.number().int().min(1).max(2), over: z.number().int().min(1).max(20), bucket: z.enum(['0-5', '6-10', '11+']) });
-const Chat = z.object({ text: z.string().trim().min(1, 'Write a message first').max(280, 'Keep it under 280 characters'), side: z.enum(['a', 'b']).nullish() });
+const RoomNumber = z.number().int().min(1).max(MAX_ROOMS);
+const Chat = z.object({ text: z.string().trim().min(1, 'Write a message first').max(280, 'Keep it under 280 characters'), side: z.enum(['a', 'b']).nullish(), room: RoomNumber.default(1) });
 const Ask = z.object({ question: z.string().trim().min(1, 'Ask a question first').max(300, 'Keep it under 300 characters') });
 const Speak = z.object({ text: z.string().min(1).max(1000), seal: z.string().max(64) });
 const Simulate = z.object({ balls: z.number().int().min(1).max(30).default(1) });
@@ -42,7 +44,7 @@ const Subscription = z.object({
   keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }),
 });
 
-type Req = FastifyRequest<{ Params: { id: string }; Querystring: { since?: string } }>;
+type Req = FastifyRequest<{ Params: { id: string }; Querystring: { since?: string; room?: string } }>;
 
 export async function buildApp() {
   const app = Fastify({ trustProxy: (_addr, hop) => hop < 1, /* the host's own proxy, nothing further */ bodyLimit: 16_384, logger: false });
@@ -166,11 +168,16 @@ export async function buildApp() {
   });
   app.get('/api/matches/:id/leaderboard', async (req: Req) => ({ leaderboard: await leaderboard((await findMatch(req.params.id)).id) }));
 
-  app.get('/api/matches/:id/chat', async (req: Req) => ({ messages: await recentChat((await findMatch(req.params.id)).id) }));
+  app.get('/api/matches/:id/chat', async (req: Req) => {
+    const room = parse(z.coerce.number().pipe(RoomNumber), req.query.room ?? 1);
+    return { messages: await recentChat((await findMatch(req.params.id)).id, room) };
+  });
+  /** The rooms a fan could walk into, busiest first, and an empty one to start. */
+  app.get('/api/matches/:id/rooms', async (req: Req) => openRooms((await findMatch(req.params.id)).id));
   app.post('/api/matches/:id/chat', async (req: Req, reply) => {
     const user = await needUser(req);
-    const { text, side } = parse(Chat, req.body);
-    const r = await postChat((await findMatch(req.params.id)).id, user, text, side ?? null);
+    const { text, side, room } = parse(Chat, req.body);
+    const r = await postChat((await findMatch(req.params.id)).id, user, text, side ?? null, room);
     if (!r.ok) throw new HttpError(r.status, r.error);
     return reply.status(201).send({ message: r.message });
   });

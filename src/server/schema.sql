@@ -71,7 +71,10 @@ create table if not exists chat (
 );
 -- Which side the fan was with when they wrote it: the match's first team or its second.
 alter table chat add column if not exists side text check (side in ('a', 'b'));
-create index if not exists chat_recent on chat (match_id, id desc) where not removed;
+-- Fans talk in rooms. Messages from before there were rooms are in the first.
+alter table chat add column if not exists room int not null default 1 check (room > 0);
+drop index if exists chat_recent;
+create index if not exists chat_room on chat (match_id, room, id desc) where not removed;
 create index if not exists chat_user on chat (user_id);
 
 create table if not exists summaries (

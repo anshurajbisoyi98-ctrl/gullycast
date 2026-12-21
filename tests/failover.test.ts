@@ -5,7 +5,9 @@ import { Fan, range, resetDatabase, sleep, startInstance, suite, until } from '.
 test('one instance bowls, the other takes over when it dies, and no fan misses a ball', async () => {
   suite.id = 2;
   await resetDatabase();
-  const [a, b] = await Promise.all([startInstance(3111, { SIMULATE: 'on' }), startInstance(3112, { SIMULATE: 'on' })]);
+  const a = await startInstance(3111, { SIMULATE: 'on' }); // first, so it is the one bowling
+  await sleep(500);
+  const b = await startInstance(3112, { SIMULATE: 'on' });
   const fans = [new Fan(a.url), new Fan(b.url)];
   try {
     await Promise.all(fans.map((f) => f.open()));
@@ -17,7 +19,11 @@ test('one instance bowls, the other takes over when it dies, and no fan misses a
     // The instance in waiting asks for the match three times a second, for weeks. It must leave nothing behind each time.
     expect(a.log() + b.log()).not.toContain('MaxListenersExceededWarning');
 
-    await a.stop('SIGKILL'); // no goodbye
+    // No goodbye, and at the worst moment: whoever takes over finds the last ball too recent to bowl another yet.
+    const bowled = fans[1].balls.length;
+    await until(() => fans[1].balls.length > bowled);
+    await sleep(1500);
+    await a.stop('SIGKILL');
     const before = fans[1].balls.length;
     await until(() => fans[1].balls.length >= before + 3, 15_000);
     expect(fans[1].seqs).toEqual(range(fans[1].seqs[0], fans[1].seqs.at(-1)!));

@@ -9,6 +9,7 @@
 | AI with real models | Groq and Gemini tested on questions, moderation (English, Hindi, Hinglish), commentary and summaries: `pnpm test:ai` |
 | On a real phone | Tested over USB on a Samsung Galaxy A36, Android 16, Chrome 159: ball, predictions, chat, Ask, tabs, and the saved scorecard with no connection. No iPhone yet |
 | Win chance, graphs, teams, emoji cheers | Tested with two server copies, and in Chromium at phone and computer sizes |
+| Fan rooms | Tested with two server copies, including two fans racing for the last seat and a server crash, and with 3,000 connected test fans on one laptop |
 | Live site | https://gullycast.16-178-76-147.sslip.io, on AWS in Sydney. The 50-fan test passes: see [DEPLOY.md](DEPLOY.md) |
 
 **Next:** try voice and alerts on an iPhone.

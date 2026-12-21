@@ -32,6 +32,15 @@ A fan reconnects with the last `seq` they saw. The hub sends the missed balls fr
 
 Each instance counts its own connected fans and their sides, and writes the count to Redis every second. Every instance adds those up, so all fans see the same totals. An instance that goes quiet for ten seconds is dropped from the sum. Emoji taps are collected and sent out as one message every 0.4 seconds, so a thousand fans cheering a six does not mean a thousand messages to everyone. Neither is stored in Postgres: if Redis restarts, the counts are right again a second later and only today's emoji totals are lost.
 
+## Fan rooms
+
+The score is for everyone; talk is not. Fans sit in rooms of up to 1,000 (`ROOM_SIZE`), and chat and cheers are sent only to the room they came from.
+
+- **Seating.** Newcomers go to the first room that is under nine tenths full. The last tenth is kept for friends who arrive by an invite link. Finding a room and taking the seat is one Redis script, so two instances can never give away the same last seat.
+- **Counting.** Each instance keeps its own seat tally in Redis, refreshed every second. If the instance dies, its tally expires after ten seconds and those seats are free again.
+- **Sending.** An event that carries a room number goes only to that room's sockets on each instance. Every instance still hears every message from Redis; past a few dozen instances, one Redis channel per room would fix that.
+- **Without Redis**, each instance seats its own fans, so a room could hold more than its limit.
+
 ## Win chance
 
 [`src/shared/chance.ts`](src/shared/chance.ts) works backwards from the end of the innings through every combination of balls left, wickets left and runs, using the same odds the demo bowls with. So it is exact for the demo match. A real match would need odds measured from real matches. A test plays out matches and checks that a 70% chance wins about 70% of the time.

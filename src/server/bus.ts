@@ -90,26 +90,105 @@ export async function sumAcross(key: string, mine: number[]): Promise<number[]> 
     return mine.map((_, i) => parts.reduce((t, p) => t + (gone.includes(p.id) ? 0 : p.nums[i + 1]), 0));
   } catch { return mine; }
 }
-export const leaveCrowd = async (key: string) => { if (redis?.status === 'ready') await redis.hdel(key, me).catch(() => {}); };
+
+/**
+ * Seats in fan rooms. Each instance keeps its own tally in Redis, which disappears if the instance does.
+ * Finding a room and taking a seat in it is one script, so two instances cannot both hand out the last seat.
+ */
+const TAKE_SEAT = `
+local taken = {}
+for _, id in ipairs(redis.call('SMEMBERS', KEYS[1])) do
+  local seats = redis.call('HGETALL', KEYS[1] .. ':' .. id)
+  if #seats == 0 then redis.call('SREM', KEYS[1], id) end
+  for i = 1, #seats, 2 do taken[seats[i]] = (taken[seats[i]] or 0) + tonumber(seats[i + 1]) end
+end
+local want, size, fill = ARGV[2], tonumber(ARGV[3]), tonumber(ARGV[4])
+local room = want
+if want == '0' or (taken[want] or 0) >= size then
+  if ARGV[5] == 'only' then return 0 end
+  room = 1
+  while (taken[tostring(room)] or 0) >= fill do room = room + 1 end
+end
+redis.call('SADD', KEYS[1], ARGV[1])
+redis.call('HINCRBY', KEYS[1] .. ':' .. ARGV[1], room, 1)
+redis.call('PEXPIRE', KEYS[1] .. ':' .. ARGV[1], ${STALE})
+return tonumber(room)`;
+const localSeats = new Map<string, Map<number, number>>();
+let asking = 0;
+const seatsHere = (matchId: string) => { let m = localSeats.get(matchId); if (!m) localSeats.set(matchId, (m = new Map())); return m; };
+
+/** Newcomers are only sent to a room until it is nine tenths full, which leaves seats for friends who are invited. */
+const fillTo = (size: number) => Math.max(1, Math.floor(size * 0.9));
+
+/** The room this fan now sits in. `want` is a room they asked for, or 0. With `only`, it is that room or null. */
+export async function takeSeat(matchId: string, want: number, size: number, only = false): Promise<number | null> {
+  const here = seatsHere(matchId);
+  const add = (room: number) => here.set(room, (here.get(room) ?? 0) + 1);
+  if (redis?.status === 'ready') {
+    asking++;
+    try {
+      const room = Number(await redis.eval(TAKE_SEAT, 1, `seats:${matchId}`, me, want, size, fillTo(size), only ? 'only' : 'any'));
+      if (room) add(room);
+      return room || null;
+    } catch { /* fall through to this instance's own count */ } finally { asking--; }
+  }
+  let room = want;
+  if (!want || (here.get(want) ?? 0) >= size) {
+    if (only) return null;
+    for (room = 1; (here.get(room) ?? 0) >= fillTo(size);) room++;
+  }
+  add(room);
+  return room;
+}
+export function leaveSeat(matchId: string, room: number) {
+  const here = seatsHere(matchId);
+  const left = (here.get(room) ?? 1) - 1;
+  if (left) here.set(room, left); else here.delete(room);
+  if (redis?.status === 'ready') void redis.hincrby(`seats:${matchId}:${me}`, String(room), -1).catch(() => {});
+}
+/** How many fans sit in each room, on every instance. Also tells Redis we are still here. */
+export async function seatsTaken(matchId: string): Promise<Map<number, number>> {
+  const here = seatsHere(matchId);
+  if (redis?.status !== 'ready') return new Map(here);
+  try {
+    const key = `seats:${matchId}`;
+    const mine = `${key}:${me}`;
+    if (!asking) { // a seat being handed out right now is in Redis but not in our own count yet
+      const step = redis.multi().del(mine);
+      if (here.size) step.hset(mine, Object.fromEntries(here)).pexpire(mine, STALE).sadd(key, me);
+      await step.exec();
+    } else await redis.pexpire(mine, STALE);
+    const all = new Map<number, number>();
+    for (const id of await redis.smembers(key)) for (const [room, n] of Object.entries(await redis.hgetall(`${key}:${id}`))) if (Number(n) > 0) all.set(Number(room), (all.get(Number(room)) ?? 0) + Number(n));
+    return all;
+  } catch { return new Map(here); }
+}
+
+export const leaveCrowd = async (matchId: string) => { if (redis?.status === 'ready') await Promise.all([redis.hdel(`crowd:${matchId}`, me), redis.del(`seats:${matchId}:${me}`)]).catch(() => {}); };
 
 let tallyDay = '';
-let memoryTally: number[] = [];
+const memoryTally = new Map<string, number[]>();
 /** Running totals for today, shared by every instance. Pass zeros to read them. */
 export async function tally(name: string, add: number[]): Promise<number[]> {
   const day = new Date().toISOString().slice(0, 10);
-  if (tallyDay !== day) { tallyDay = day; memoryTally = []; }
+  if (tallyDay !== day) { tallyDay = day; memoryTally.clear(); }
   if (redis?.status === 'ready') {
     try {
       const key = `tally:${name}:${day}`;
-      const step = redis.pipeline();
-      add.forEach((n, i) => n > 0 && step.hincrby(key, String(i), n));
-      if (add.some(Boolean)) { step.expire(key, 90_000); await step.exec(); }
+      if (add.some(Boolean)) {
+        const step = redis.pipeline();
+        add.forEach((n, i) => n > 0 && step.hincrby(key, String(i), n));
+        step.expire(key, 90_000);
+        await step.exec();
+      }
       const all = await redis.hgetall(key);
       return add.map((_, i) => Number(all[i] ?? 0));
     } catch { /* fall through */ }
   }
-  memoryTally = add.map((n, i) => (memoryTally[i] ?? 0) + n);
-  return memoryTally;
+  const all = memoryTally.get(name) ?? [];
+  add.forEach((n, i) => (all[i] = (all[i] ?? 0) + n));
+  memoryTally.set(name, all);
+  return add.map((_, i) => all[i]);
 }
 
 let watchedUntil = 0;

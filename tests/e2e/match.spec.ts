@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { type APIRequestContext, type Browser, expect, type Page, test } from '@playwright/test';
 import { oversText, runRate } from '../../src/shared/scoring.ts';
 import type { Ball, Innings } from '../../src/shared/types.ts';
@@ -199,4 +200,39 @@ test('long player names and unbroken commentary stay inside the page', async ({ 
     // Nothing may spill out of the board either, even where the page itself would not scroll.
     expect(await page.locator('.board').evaluate((b) => [...b.querySelectorAll('.crease *, .last-ball *')].filter((e) => !e.classList.contains('sr') && e.getBoundingClientRect().right > b.getBoundingClientRect().right).length), `board at ${width}`).toBe(0);
   }
+});
+
+test('fan rooms: an invite brings a friend in, and talk stays in the room', async ({ browser, request }) => {
+  await bowl(request);
+  const [a, b] = await Promise.all([fan(browser, 'Tara'), fan(browser, 'Neel')]);
+  await Promise.all([tab(a, 'Chat'), tab(b, 'Chat')]);
+  await expect(a.getByRole('heading', { name: 'Cow Corner' })).toBeVisible();
+  await a.getByRole('button', { name: 'Rooms' }).click();
+  await a.getByRole('button', { name: 'Start an empty room' }).click();
+  await expect(a.getByRole('heading', { name: 'Silly Point' })).toBeVisible();
+  const say = async (page: Page, text: string) => { await page.getByLabel('Message', { exact: true }).fill(text); await page.getByLabel('Message', { exact: true }).press('Enter'); await expect(page.locator('.message', { hasText: text })).toHaveCount(1); };
+  await say(a, 'anyone in here');
+  await say(b, 'hello corner');
+  await expect(a.locator('.message', { hasText: 'hello corner' })).toHaveCount(0);
+  await expect(b.locator('.message', { hasText: 'anyone in here' })).toHaveCount(0);
+
+  // The invite link: Neel lands beside Tara, sees what was said, and stays after a reload.
+  await b.goto('/match/demo?room=2');
+  await tab(b, 'Chat');
+  await expect(b.getByRole('heading', { name: 'Silly Point' })).toBeVisible();
+  await expect(b).toHaveURL(/\/match\/demo$/);
+  await expect(b.locator('.message', { hasText: 'anyone in here' })).toHaveCount(1);
+  await expect(a.getByText('2 fans in this room')).toBeVisible();
+  await b.reload();
+  await tab(b, 'Chat');
+  await expect(b.getByRole('heading', { name: 'Silly Point' })).toBeVisible();
+
+  await b.getByRole('button', { name: 'Rooms' }).click();
+  await expect(b.getByRole('listitem').filter({ hasText: 'Silly Point' }).last()).toContainText('You’re here');
+  const audit = await new AxeBuilder({ page: b }).include('dialog.rooms').analyze();
+  expect(audit.violations).toEqual([]);
+  await b.getByRole('button', { name: 'Join Cow Corner' }).click();
+  await expect(b.getByRole('heading', { name: 'Cow Corner' })).toBeVisible();
+  await expect(b.locator('.message', { hasText: 'anyone in here' })).toHaveCount(0);
+  await expect(b.locator('.message', { hasText: 'hello corner' })).toHaveCount(1);
 });

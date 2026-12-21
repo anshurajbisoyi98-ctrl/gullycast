@@ -70,9 +70,11 @@ export interface OpenOver { innings: number; over: number }
 export interface LeaderRow { rank: number; userId: number; name: string; points: number; predictions: number; correct: number }
 /** Which side a fan supports: the first team or the second. */
 export type Side = 'a' | 'b';
-export interface ChatMessage { type: 'chat'; id: number; userId: number; name: string; text: string; ts: number; side: Side | null }
+export interface ChatMessage { type: 'chat'; id: number; userId: number; name: string; text: string; ts: number; side: Side | null; room: number }
 export const CHEERS = ['🔥', '🏏', '🎉', '❤️', '👏'];
 /** Who is here right now, and how often each cheer was tapped today. */
+export interface FanRoom { room: number; here: number; cheers: number }
+export interface RoomList { rooms: FanRoom[]; loudest: FanRoom[]; size: number; empty: number }
 export interface Crowd { type: 'crowd'; watching: number; a: number; b: number; cheers: number[] }
 export interface InningsSummary { type: 'summary'; cycle: number; innings: number; headline: string; highlights: string[]; by: 'ai' | 'template' }
 

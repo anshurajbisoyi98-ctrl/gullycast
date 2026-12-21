@@ -25,6 +25,8 @@ export const config = {
   demoAdmin: env.DEMO_ADMIN === 'on',
   /** The brief allows 3 s between balls; this leaves room for a slow commit or a leader handover. */
   tickMs: Number(env.TICK_MS ?? 2400),
+  /** Fans in one fan room. Chat and cheers go only to the room they were sent in. */
+  roomSize: Number(env.ROOM_SIZE ?? 1000),
   simulate: env.SIMULATE !== 'off',
   retentionHours: Number(env.BALL_RETENTION_HOURS ?? 24),
   speech: {

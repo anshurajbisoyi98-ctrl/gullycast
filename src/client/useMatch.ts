@@ -11,7 +11,18 @@ const SILENCE = 9000; // a ball is due every 2.4 s, so this much quiet means a d
 
 const savedSide = (id: string): Side | null => { try { const s = localStorage.getItem(`gullycast.side.${id}`); return s === 'a' || s === 'b' ? s : null; } catch { return null; } };
 
-export function useMatch(id: string) {
+export interface Seat { room: number; size: number; here: number; full?: number }
+/** The room in an invite link, or the one this tab was in before a reload. */
+const wantedRoom = (id: string) => {
+  let kept: string | null = null;
+  try { kept = sessionStorage.getItem(`gullycast.room.${id}`); } catch { /* private mode */ }
+  return Number(new URLSearchParams(location.search).get('room') ?? kept) || null;
+};
+
+/** `seated` is false on the front page, which shows the score but takes no place in a fan room. */
+export function useMatch(id: string, seated = true) {
+  const [seat, setSeat] = useState<Seat | null>(null);
+  const room = useRef<number | null>(seated ? wantedRoom(id) : 0);
   const [crowd, setCrowd] = useState<Crowd | null>(null);
   const [side, setSide] = useState(() => savedSide(id));
   const sideNow = useRef(side);
@@ -51,10 +62,23 @@ export function useMatch(id: string) {
         if (stopped) return;
         last.current = snap.balls.at(-1)?.seq ?? snap.match.lastSeq;
         loaded = true;
-        setData(snap);
+        setData({ ...snap, chat: snap.chat.filter((m) => m.room === (room.current || 1)) });
         setLastAt(snap.balls.at(-1)?.ts ?? 0);
         connect();
       } catch { retry(); }
+    };
+
+    const sitDown = (s: Seat) => {
+      setSeat(s);
+      room.current = s.room;
+      try { sessionStorage.setItem(`gullycast.room.${id}`, String(s.room)); } catch { /* private mode: a reload may seat us elsewhere */ }
+      if (new URLSearchParams(location.search).has('room')) history.replaceState(null, '', location.pathname + location.hash);
+      setData((d) => d && { ...d, chat: d.chat.filter((m) => m.room === s.room) });
+      // Also after a dropped connection: chat is not replayed over the socket.
+      fetch(`${API}/api/matches/${id}/chat?room=${s.room}`).then((r) => r.json()).then(({ messages }: { messages: ChatMessage[] }) => {
+        if (stopped || room.current !== s.room) return;
+        setData((d) => d && { ...d, chat: [...messages, ...d.chat.filter((m) => m.id > (messages.at(-1)?.id ?? 0))] });
+      }).catch(() => {});
     };
 
     const listenForSilence = () => {
@@ -64,7 +88,7 @@ export function useMatch(id: string) {
 
     function connect() {
       if (stopped || paused) return;
-      const socket = new WebSocket(`${(API || location.origin).replace(/^http/, 'ws')}/ws?matchId=${id}&since=${last.current}${sideNow.current ? `&side=${sideNow.current}` : ''}`);
+      const socket = new WebSocket(`${(API || location.origin).replace(/^http/, 'ws')}/ws?matchId=${id}&since=${last.current}${sideNow.current ? `&side=${sideNow.current}` : ''}${room.current === null ? '' : `&room=${room.current}`}`);
       ws = current.current = socket;
       listenForSilence();
       socket.onmessage = (m) => {
@@ -76,6 +100,8 @@ export function useMatch(id: string) {
           attempt = 0;
           setStatus('live');
         } else if (e.type === 'crowd') setCrowd(e);
+        else if (e.type === 'seat') sitDown(e);
+        else if (e.type === 'room') setSeat((s) => s && s.room === e.room ? { ...s, here: e.here } : s);
         else if (e.type === 'cheer') cheerers.current.forEach((f) => f(e.counts));
         else if (e.type === 'ball') {
           const ball = e as Ball;
@@ -124,7 +150,7 @@ export function useMatch(id: string) {
   const card = useMemo(() => scorecard(balls ?? []), [balls]);
   const lastBall = balls?.at(-1);
   const open = lastBall ? openAfter(card, lastBall.over) : data ? { cycle: 1, ...data.match.openOver } : null;
-  const addChat = useCallback((m: ChatMessage) => setData((d) => d && merge(d, m)), []);
+  const addChat = useCallback((m: ChatMessage) => { if (m.room === room.current) setData((d) => d && merge(d, m)); }, []);
   const tell = (message: string) => { const s = current.current; if (s?.readyState !== WebSocket.OPEN) return false; s.send(message); return true; };
   /** No login needed: the choice stays on this phone, and the server only counts it while we are connected. */
   const support = (s: Side | null) => {
@@ -133,9 +159,10 @@ export function useMatch(id: string) {
     try { s ? localStorage.setItem(`gullycast.side.${id}`, s) : localStorage.removeItem(`gullycast.side.${id}`); } catch { /* private mode: keep it for this visit */ }
     tell(`side ${s ?? 'none'}`);
   };
+  const move = (to: number) => tell(`room ${to}`);
   const cheer = (i: number) => tell(`cheer ${i}`);
   const onCheer = useCallback((f: (counts: number[]) => void) => { cheerers.current.add(f); return () => { cheerers.current.delete(f); }; }, []);
-  return { crowd, side, support, cheer, onCheer, data, card, open, lastBall, lastAt, status, addChat, pause: () => control.current.pause(), resume: () => control.current.resume() };
+  return { seat, move, crowd, side, support, cheer, onCheer, data, card, open, lastBall, lastAt, status, addChat, pause: () => control.current.pause(), resume: () => control.current.resume() };
 }
 export type LiveMatch = ReturnType<typeof useMatch>;
 

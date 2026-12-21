@@ -3,6 +3,8 @@ import { BUCKETS, notation, oversText, runRate } from '../shared/scoring.ts';
 import type { Bucket, ChatMessage, Innings } from '../shared/types.ts';
 import { api, ApiError, signedIn, useSession } from './api.ts';
 import { kindOf } from './Board.tsx';
+import { RoomPicker } from './Rooms.tsx';
+import { roomName } from '../shared/rooms.ts';
 import { Icon } from './icons.tsx';
 import type { LiveMatch } from './useMatch.ts';
 import { hush, readyVoice, type Say, say } from './voice.ts';
@@ -187,19 +189,20 @@ export function Chat({ match, id, needLogin }: { match: LiveMatch; id: string; n
     setError('');
     pinned.current = true;
     queue.current = queue.current.then(async () => {
-      try { match.addChat((await api<{ message: ChatMessage }>('POST', `/api/matches/${id}/chat`, { text: message, side })).message); }
+      try { match.addChat((await api<{ message: ChatMessage }>('POST', `/api/matches/${id}/chat`, { text: message, side, room: match.seat?.room })).message); }
       catch (e) { setError(errorText(e)); if (typed) setText((now) => now || message); }
     });
   };
   const quick = ['What a shot!', side ? `Come on ${teams[side]}!` : 'Come on!', 'Big over coming', 'Need a wicket here'];
   return (
-    <Page title="Fan room" className="chat" extra={match.crowd && <small>{match.crowd.watching} here now</small>}>
+    <Page title={match.seat ? roomName(match.seat.room) : 'Fan room'} className="chat" extra={<RoomPicker match={match} id={id} />}>
+      {match.seat && <p className="place" role="status">{match.seat.full ? `${roomName(match.seat.full)} is full right now. ` : ''}{match.seat.here.toLocaleString('en-IN')} {match.seat.here === 1 ? 'fan' : 'fans'} in this room</p>}
       <div className="chat-window">
         <ol ref={list} tabIndex={0} aria-label="Messages" onScroll={(e) => { const l = e.currentTarget; pinned.current = l.scrollHeight - l.scrollTop - l.clientHeight < 40; if (pinned.current) setBehind(false); }}>
           {rows.map((m) => m.type === 'moment'
             ? <li key={`b${m.id}`} className="moment" data-kind={m.kind}>{m.text}</li>
             : <li key={m.id} className={`message${m.userId === session?.user.id ? ' me' : ''}`} data-side={m.side ?? undefined}><p className="from"><b>{m.name}</b>{m.side && <span className="tag">{teams[m.side]}</span>}</p><p>{m.text}</p></li>)}
-          {chat.length === 0 && <li className="empty">Nobody has said anything yet. Tap a line below to start.</li>}
+          {chat.length === 0 && <li className="empty">Nobody has said anything in this room yet. Tap a line below to start.</li>}
         </ol>
         {behind && <button className="newer" onClick={toEnd}>New messages</button>}
       </div>

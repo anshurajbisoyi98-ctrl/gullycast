@@ -26,7 +26,8 @@ Pick your side and see how the room is split. Tap an emoji and it floats up on e
 
 - **Keeps up.** Every ball reaches every fan over a WebSocket. Drop out and come back, and you get what you missed, in order, before anything new.
 - **Lets you play along.** Call the runs in the next over: 10 points for the right box, 3 for the one beside it. It locks at the first ball.
-- **Feels like a full room.** Pick a side, see how many fans are watching and who they support, cheer with emoji, and send a message in one tap. Every count is real people connected right now.
+- **Fan rooms, not one giant chat.** Up to 1,000 fans share a room, with its own talk and cheers. Send friends a link to sit together, start an empty room, or see which room is loudest today.
+- **Feels like a full ground.** Pick a side, see how many fans are watching and who they support, cheer with emoji, and send a message in one tap. Every count is real people connected right now.
 - **Shows the match, not just the score.** Win chance after every ball, run rate against the rate needed, runs in each over, and both innings compared.
 - **Talks cricket.** An AI writes the commentary, but only from what happened. A line with a name or number that is not in the ball's data is thrown away and a plain one stands in.
 - **Answers questions**, typed or spoken, in English, Hindi or Hinglish. If the match data cannot answer, it says so.
@@ -69,6 +70,7 @@ The shared fan login has shared limits: one prediction an over and 5 messages pe
 | G2 Innings summary | Done |
 | Extra: win chance and graphs | Done |
 | Extra: team support, viewer count, emoji cheers | Done |
+| Extra: fan rooms with invite links | Done |
 | Bonus: wicket alerts | Works in Chrome on a Mac and on Android. Not yet tried on an iPhone |
 | Bonus: offline scorecard | Works in Chrome on Android. Not yet tried on an iPhone |
 | Bonus: voice questions | Works in Chrome on a Mac and on Android. Not yet tried on an iPhone |
@@ -97,10 +99,10 @@ Errors are `{ "error": "..." }`: 400 bad input, 401 not logged in, 403 not allow
 | `POST /api/auth/signup`, `/login` | `{ token, user }`. Send `Authorization: Bearer <token>` |
 | `GET /api/matches`, `/api/matches/:id`, `/:id/scorecard` | List, full snapshot, scorecard |
 | `GET /api/matches/:id/balls?since=` | Every ball after `since` |
-| `WS /ws?matchId=&since=&side=` | Missed balls first, then live. Without `since`, live only. `side` is `a` or `b`, the team you support. Fans can send `side a` or `cheer 0` to `cheer 4` |
+| `WS /ws?matchId=&since=&side=&room=` | Missed balls first, then live. Without `since`, live only. `side` is `a` or `b`, the team you support. `room` asks for a fan room, and 0 means none. Fans can send `side a`, `cheer 0` to `cheer 4`, or `room 3` to move |
 | `POST /api/matches/:id/predictions` | `{ innings, over, bucket }`. Overs count from 1. Only the next over is open; `GET /api/matches` shows it as `openOver` |
 | `GET /api/matches/:id/leaderboard` | |
-| `POST /api/matches/:id/chat` | `{ text, side }`, `side` optional. 5 messages per 10 s |
+| `POST /api/matches/:id/chat` | `{ text, side, room }`. Only `text` is needed; without `room` it goes to room 1. 5 messages per 10 s |
 | `POST /api/matches/:id/ask` | `{ answer, answered, query, asOfSeq }` |
 | `POST /api/speak` | Reads out an answer this server wrote |
 | `POST /api/matches/:id/simulate` | Admin only. `{ balls }`, 1 to 30 |

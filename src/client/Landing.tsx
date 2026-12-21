@@ -70,7 +70,7 @@ function Leagues() {
 const powerOf = (b: LiveMatch['lastBall']) => (!b ? 0 : b.wicket ? 13 : b.runsBat >= 4 ? 6 + b.runsBat : 2.6 + b.runs);
 
 export function Landing() {
-  const match = useMatch('demo');
+  const match = useMatch('demo', false);
   const { card, lastBall } = match;
   const inn = card.innings.at(-1);
   const top = card.innings.flatMap((i) => i.batters).sort((a, b) => b.runs - a.runs)[0];

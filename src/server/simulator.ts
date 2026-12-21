@@ -182,7 +182,8 @@ export function startSimulator(matchId: string) {
         }
         if (lock && Date.now() >= nextAt) {
           nextAt = Date.now() + config.tickMs;
-          await bowl(matchId, config.tickMs - 400);
+          // Too soon after the last ball, as happens just after taking over: ask again shortly, not a whole ball later.
+          if (!await bowl(matchId, config.tickMs - 400)) nextAt = Date.now() + 100;
         }
       } catch (e) {
         console.error('simulator:', (e as Error).message);
