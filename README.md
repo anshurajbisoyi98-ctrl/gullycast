@@ -67,13 +67,17 @@ Errors are `{ "error": "..." }`: 400 bad input, 401 not logged in, 403 not allow
 pnpm typecheck && pnpm test
 ```
 ```bash
-pnpm build && pnpm test:e2e
+pnpm test:e2e
 ```
 ```bash
 pnpm test:load http://localhost:3000
 ```
 
-`pnpm test` starts real pairs of servers and covers the contract, replay with drops timed against publishing, simultaneous predictions, a model that lies or hangs, and killing the instance that is bowling. `test:load` runs 50 fans against any address, including the live one.
+`pnpm test` starts real pairs of servers and covers the contract, replay with drops timed against publishing, simultaneous predictions, a model that lies or hangs, and killing the instance that is bowling. `test:e2e` acts out every feature in a browser, with the site and server together and on separate addresses. `test:ai` tries the AI features with the real model in `.env`. `test:load` runs 50 fans against any address, including the live one.
+
+## Deploy
+
+Server on Render, site on Vercel: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Known limits
 
