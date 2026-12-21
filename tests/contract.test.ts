@@ -274,6 +274,12 @@ describe('chat', () => {
   });
 });
 
+test('the login printed in the README works, and is only a fan', async () => {
+  const r = await call('POST', '/api/auth/login', { email: 'fan@gullycast.demo', password: 'cover-drive' });
+  expect(r.json.user.role).toBe('fan');
+  expect((await call('POST', '/api/matches/demo/simulate', {}, r.json.token)).status).toBe(403);
+});
+
 describe('AI', () => {
   const ask = async (question: string, token: string) => (await call('POST', '/api/matches/demo/ask', { question }, token)).json;
 

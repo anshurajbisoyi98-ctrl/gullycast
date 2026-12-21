@@ -13,6 +13,8 @@ export async function initAuth() {
   const value = config.jwtSecret || (await setting('jwt_secret', () => randomBytes(32).toString('hex')));
   secret = new TextEncoder().encode(value);
   decoy = await hash(randomBytes(16), argon);
+  // The login printed in the README, for people trying the app. Only ever a fan.
+  await query(`insert into users (email, name, password_hash) values ('fan@gullycast.demo', 'Demo fan', $1) on conflict (email) do nothing`, [await hash('cover-drive', argon)]);
   if (config.adminEmail && config.adminPassword) {
     await query(
       `insert into users (email, name, password_hash, role) values ($1, 'Match admin', $2, 'admin')

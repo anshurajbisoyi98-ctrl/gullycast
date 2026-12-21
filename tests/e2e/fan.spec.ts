@@ -5,7 +5,7 @@ const API = 'http://localhost:3121';
 
 const join = async (page: Page, name: string) => {
   await page.getByRole('textbox', { name: 'Name' }).fill(name);
-  await page.getByLabel('Email').fill(`${name.toLowerCase()}-${Date.now()}@test.local`);
+  await page.getByLabel('Email').fill(`${name.toLowerCase()}-${crypto.randomUUID()}@test.local`);
   await page.getByLabel('Password').fill('cover-drive');
   await page.getByRole('dialog').getByRole('button', { name: 'Sign up' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
