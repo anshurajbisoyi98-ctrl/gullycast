@@ -5,7 +5,7 @@
   --cherry: #a8121f; --grass: #0b6f3d;
   --ground: light-dark(#fff, #0b0d0e); --tint: light-dark(#f2f4f5, #16191b); --lift: light-dark(#fff, #262b2e);
   --ink: light-dark(#14181b, #f3f5f6); --soft: light-dark(#59626a, #a2abb1); --line: light-dark(#dde2e5, #2b3135);
-  --wicket: light-dark(#a8121f, #ff7b80); --runs: light-dark(#0b6f3d, #55d492);
+  --wicket: light-dark(#a8121f, #ff7b80);
   --spring: cubic-bezier(.2, .9, .25, 1);
 }
 :root {
@@ -16,7 +16,7 @@
 }
 /* A section can be night, grass or cherry. Everything inside follows, because every colour above knows its dark side. */
 .night, .grass, .board[data-mood] { color-scheme: dark; color: var(--ink); background: var(--ground); }
-.grass, .board[data-mood='six'] { --ground: var(--grass); --tint: #0a6236; --soft: #d5eee0; --line: #ffffff52; --lift: #fff; --runs: #fff; --wicket: #fff; }
+.grass, .board[data-mood='six'] { --ground: var(--grass); --tint: #0a6236; --soft: #d5eee0; --line: #ffffff52; --lift: #fff; --wicket: #fff; }
 .board[data-mood='wicket'] { --tint: #931019; --soft: #ffd9da; --line: #ffffff52; --wicket: #fff; }
 
 *, *::before, *::after { box-sizing: border-box; }

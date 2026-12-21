@@ -27,6 +27,8 @@ export function Predict({ match, id, needLogin }: { match: LiveMatch; id: string
   const refresh = useCallback(() => api<{ predictions: Mine[] }>('GET', `/api/matches/${id}/predictions/me`).then((r) => setMine(r.predictions), () => {}), [id]);
   useEffect(() => { if (session) void refresh(); else setMine([]); }, [session, board, refresh]);
   const overKey = open && `${open.cycle}.${open.innings}.${open.over}`;
+  const latestOpen = useRef(open);
+  latestOpen.current = open;
   useEffect(() => setError(''), [overKey]);
   if (!open) return null;
 
@@ -38,7 +40,12 @@ export function Predict({ match, id, needLogin }: { match: LiveMatch; id: string
     setBusy(true);
     setError('');
     try { await api('POST', `/api/matches/${id}/predictions`, { innings: open.innings, over: open.over, bucket }); await refresh(); }
-    catch (e) { setError(errorText(e)); }
+    catch (e) {
+      // Signing up takes longer than an over, so say which one got away.
+      const next = latestOpen.current;
+      const late = e instanceof ApiError && e.status === 409 && next && (next.over !== open.over || next.innings !== open.innings);
+      setError(late ? `Over ${open.over} already started, so that call didn’t count. Over ${next.over} is open now.` : errorText(e));
+    }
     setBusy(false);
   };
   const now = card.innings.at(-1);
@@ -46,7 +53,7 @@ export function Predict({ match, id, needLogin }: { match: LiveMatch; id: string
 
   return (
     <Page title={`Call over ${open.over}${newInnings ? (open.innings === 2 ? ' of the chase' : ' of the next match') : ''}`} className="predict">
-      {now && <OverChart inn={now} calling={newInnings ? undefined : open.over} picked={picked?.bucket} />}
+      {now && <OverChart inn={now} calling={newInnings ? undefined : open.over} />}
       <div className="buckets" role="group" aria-label={`Runs in over ${open.over}`}>
         {BUCKETS.map((b) => (
           <button key={b} disabled={busy || !!picked || match.status !== 'live'} aria-pressed={picked?.bucket === b} onClick={() => void pick(b)}>

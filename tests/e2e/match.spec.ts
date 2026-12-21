@@ -120,3 +120,41 @@ test('the worst names and messages do not break a small phone', async ({ browser
     await a.screenshot({ path: `.local/worst-${t}.png` });
   }
 });
+
+test('an over that starts while you sign up is explained, and the next one still counts', async ({ browser, request }) => {
+  const page = await (await browser.newContext()).newPage();
+  await page.goto('/match/demo');
+  await bowl(request);
+  const title = page.locator('.predict h2');
+  const missed = (await title.textContent())!;
+  await page.getByRole('button', { name: /6–10/ }).click();
+  await page.getByRole('textbox', { name: 'Name' }).fill('Late');
+  await page.getByLabel('Email').fill(`late-${crypto.randomUUID()}@test.local`);
+  await page.getByLabel('Password').fill('cover-drive');
+  while ((await title.textContent()) === missed) await bowl(request, 3);
+  await page.getByRole('dialog').getByRole('button', { name: 'Sign up' }).click();
+  await expect(page.getByText(/already started.*open now/)).toBeVisible();
+  await page.getByRole('button', { name: /6–10/ }).click();
+  await expect(page.getByText(/You’re in/)).toBeVisible();
+});
+
+test('long player names and unbroken commentary stay inside the page', async ({ browser, request }) => {
+  await bowl(request, 3);
+  const names = ['Venkatanarasimharajuvaripeta Subramaniam-Krishnamoorthy', 'W'.repeat(40), 'अनिरुद्ध श्रीवास्तव', 'Q'];
+  for (const width of [320, 1024, 1280]) {
+    const page = await (await browser.newContext({ serviceWorkers: 'block', viewport: { width, height: 800 } })).newPage();
+    await page.route('**/api/matches/demo', async (route) => {
+      const response = await route.fetch();
+      const json = await response.json();
+      const seen: string[] = [];
+      const long = (name: string) => { if (!seen.includes(name)) seen.push(name); return names[seen.indexOf(name)] ?? name; };
+      for (const b of json.balls) Object.assign(b, { batter: long(b.batter), nonStriker: long(b.nonStriker), bowler: long(b.bowler), commentary: 'Unbelievable'.repeat(12) });
+      await route.fulfill({ response, json });
+    });
+    await page.goto('/match/demo');
+    await expect(page.locator('.last-ball')).toContainText('Unbelievable');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `width ${width}`).toBeLessThanOrEqual(0);
+    // Nothing may spill out of the board either, even where the page itself would not scroll.
+    expect(await page.locator('.board').evaluate((b) => [...b.querySelectorAll('.crease *, .last-ball *')].filter((e) => !e.classList.contains('sr') && e.getBoundingClientRect().right > b.getBoundingClientRect().right).length), `board at ${width}`).toBe(0);
+  }
+});

@@ -36,7 +36,6 @@ export function Board({ match, heading: Heading = 'h1' }: { match: LiveMatch; he
   const at = (name: string | null) => inn.batters.find((b) => b.name === name);
   const bowler = inn.bowlers.find((b) => b.name === over.bowler)!;
   const ball = lastBall!;
-  const event = ball.wicket ? 'wicket' : ball.runsBat >= 4 ? 'boundary' : '';
   const mood = ball.wicket ? 'wicket' : ball.runsBat === 6 ? 'six' : undefined;
   const legal = over.balls.filter((n) => !/wd|nb/.test(n)).length;
 
@@ -65,7 +64,7 @@ export function Board({ match, heading: Heading = 'h1' }: { match: LiveMatch; he
         {over.balls.map((n, i) => <li key={`${over.over}.${i}`} data-kind={kindOf(n)}>{n}</li>)}
         {Array.from({ length: Math.max(0, 6 - legal) }, (_, i) => <li key={`left${i}`} className="left" aria-hidden="true" />)}
       </ol>
-      <p className={`last-ball ${event}`} key={ball.seq}><span>{ball.commentary}</span></p>
+      <p className="last-ball" key={ball.seq}><span>{ball.commentary}</span></p>
     </section>
   );
 }

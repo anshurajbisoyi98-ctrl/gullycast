@@ -16,7 +16,7 @@ function square(m: number[]) {
   b[0] /= k; b[1] /= k; b[2] /= k;
   return [...a, ...b, a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
-export const START = mul(rotation([0, 1, 0], -0.42), mul(rotation([1, 0, 0], -0.35), rotation([0, 0, 1], -0.55)));
+const START = mul(rotation([0, 1, 0], -0.42), mul(rotation([1, 0, 0], -0.35), rotation([0, 0, 1], -0.55)));
 
 /**
  * The match ball. It spins when a ball is bowled, and a fan can catch it and flick it.
