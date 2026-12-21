@@ -68,8 +68,9 @@ export async function buildApp() {
     if (!user) throw new HttpError(401, 'Log in first');
     return user;
   };
-  /** The host's edge tells us the visitor's address. Render sits behind Cloudflare, which sets its own header and overwrites any fake one. */
-  const visitor = (req: FastifyRequest) => (process.env.RENDER && String(req.headers['cf-connecting-ip'] ?? '')) || req.ip;
+  /** The host's edge tells us the visitor's address: Railway in x-real-ip, Render in Cloudflare's header. Elsewhere anyone could fake these, so they are ignored. */
+  const ipHeader = process.env.RAILWAY_ENVIRONMENT_NAME ? 'x-real-ip' : process.env.RENDER ? 'cf-connecting-ip' : '';
+  const visitor = (req: FastifyRequest) => String(req.headers[ipHeader] ?? '') || req.ip;
   const limit = async (key: string, max: number, windowMs: number, message: string) => {
     if (!(await allow(key, max, windowMs))) throw new HttpError(429, message);
   };

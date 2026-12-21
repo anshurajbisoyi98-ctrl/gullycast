@@ -36,7 +36,7 @@ The shared fan login has shared limits: one prediction an over and 5 messages pe
 | M5 Chat, rate limit, moderation | Done |
 | M6 AI commentary and Ask the match | Done |
 | M7 Phone layout, loading, empty and error states, accessibility | Done |
-| G1 Two instances over Redis | Done and tested on one machine. The free host runs only one |
+| G1 Two instances over Redis | Done and tested on one machine |
 | G2 Innings summary | Done |
 | Bonus: wicket alerts | Works in Chrome on a Mac and on Android. Not yet tried on an iPhone |
 | Bonus: offline scorecard | Works in Chrome on Android. Not yet tried on an iPhone |
@@ -89,7 +89,7 @@ pnpm test:load http://localhost:3000
 
 ## Deploy
 
-Server on Render, site on Vercel: [docs/DEPLOY.md](docs/DEPLOY.md).
+Everything on Railway, at one address: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## AI usage log
 

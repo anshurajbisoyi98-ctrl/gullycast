@@ -13,7 +13,7 @@ const match = async () => (await call('GET', '/api/matches')).json.matches[0];
 beforeAll(async () => {
   await resetDatabase();
   model = await fakeModel(3190);
-  [a, b] = await Promise.all([startInstance(3101, model.env), startInstance(3102, model.env)]);
+  [a, b] = await Promise.all([startInstance(3101, model.env), startInstance(3102, { ...model.env, RAILWAY_ENVIRONMENT_NAME: 'test' })]);
   admin = (await call('POST', '/api/auth/login', ADMIN)).json.token;
 });
 afterAll(async () => { await Promise.all([a?.stop(), b?.stop()]); model?.close(); });
@@ -40,6 +40,12 @@ describe('auth and roles', () => {
   test('password guessing is slowed down', async () => {
     const tries = await Promise.all(range(1, 12).map(() => call('POST', '/api/auth/login', { email: 'guess@test.local', password: 'nope' })));
     expect(tries.filter((t) => t.status === 429)).toHaveLength(2);
+  });
+
+  test('on Railway, each visitor has a login limit of their own', async () => {
+    const guess = (ip: string) => fetch(`${b.url}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-real-ip': ip }, body: JSON.stringify({ email: 'guess2@test.local', password: 'nope' }) }).then((r) => r.status);
+    expect(await Promise.all(range(1, 12).map((n) => guess(`203.0.113.${n}`)))).toEqual(Array(12).fill(401));
+    expect((await Promise.all(range(1, 12).map(() => guess('203.0.113.99')))).filter((s) => s === 429)).toHaveLength(2);
   });
 
   test('wicket alerts: only signed-in fans, only real push services', async () => {

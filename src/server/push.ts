@@ -9,7 +9,7 @@ export const pushKey = () => publicKey;
 export async function initPush() {
   const keys = await setting('vapid', () => webpush.generateVAPIDKeys());
   publicKey = keys.publicKey;
-  webpush.setVapidDetails(process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || 'https://example.com', keys.publicKey, keys.privateKey);
+  webpush.setVapidDetails(process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || `https://${process.env.RAILWAY_PUBLIC_DOMAIN || 'example.com'}`, keys.publicKey, keys.privateKey);
 }
 
 /** Only real push services: we send requests to this URL, so it must not be able to point anywhere else. */

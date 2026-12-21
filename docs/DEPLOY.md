@@ -1,18 +1,29 @@
-# Putting it online: Render for the server, Vercel for the site
+# Putting it online: Railway
 
-1. **GitHub.** Push this repository.
-2. **Render.** New, Blueprint, choose the repository. It reads [`render.yaml`](../render.yaml) and creates the server, Postgres and Redis. Fill in `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `GROQ_API_KEY` and `GEMINI_API_KEY` when asked. Note the address, such as `https://gullycast-api.onrender.com`.
-3. **Vercel.** Import the same repository. Add one environment variable, `VITE_API_URL`, set to the Render address with nothing after it. Deploy. Change it later and you must redeploy, because it is built into the page.
-4. **Check.** `pnpm test:load https://<render address>`, then try voice and wicket alerts on a phone.
+One project with three parts: Postgres, Redis, and this repository, built from the [`Dockerfile`](../Dockerfile). The server also serves the site, so there is one address to share and test.
 
-## Which link to submit
+1. **Account.** Sign up at railway.com with GitHub. An account not linked to GitHub has restricted outbound access, which could stop the AI.
+2. **Create it**, from this folder. `railway add` prints the names it gives the databases; use those below if they differ.
+   ```bash
+   railway login
+   railway init --name gullycast
+   railway add --database postgres
+   railway add --database redis
+   railway add --service gullycast --repo anshurajbisoyi98-ctrl/gullycast --branch main \
+     --variables 'DATABASE_URL=${{Postgres.DATABASE_URL}}' --variables 'REDIS_URL=${{Redis.REDIS_URL}}'
+   railway scale --service gullycast southeast-asia=2
+   railway domain --service gullycast
+   ```
+3. **Secrets.** On the service's Variables page add `GROQ_API_KEY`, `GEMINI_API_KEY`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` and a long random `JWT_SECRET`. Use keys made only for this site, with no billing attached: Railway had a [breach of stored variables](https://blog.railway.com/p/preliminary-report-october-security-incident) in October 2026.
+4. **Health check.** In the service's settings set the path to `/api/health`, so a new version takes over only once it answers.
+5. **Check.** `pnpm test:load https://<address>`, then ask one question.
 
-The brief's tests call `/api/...` and `/ws` on one address. **Give them the Render address**: it serves the API, the live connection and the site. The Vercel address serves only the site.
+Put Postgres and Redis in the same region as the server (Southeast Asia), or every ball waits on a slow round trip.
 
-## Render's free plan
+## Cost
 
-- The server sleeps after 15 minutes without incoming traffic, takes about a minute to wake, and the demo match stops meanwhile. The brief asks for an always-live match.
-- One instance only, so two-instance scaling cannot be shown live.
-- The free database is deleted some weeks after it is 30 days old.
+Read on 21 December 2026: a new account gets $5 of credit for 30 days without a card, and services stay awake. When it runs out they stop, so move to Hobby ($5 a month, including $5 of usage) if the site must stay up longer.
 
-An always-on server is $7 a month (`plan: 0.5c-512mb`) on the price list read on 21 December 2026.
+## Render instead
+
+[`render.yaml`](../render.yaml) sets up the same three parts there: New, Blueprint, choose the repository. The free server sleeps after 15 minutes without visitors and allows one instance, and the free database is deleted some weeks after day 30. Always-on is $7 a month. To host the site separately, on Vercel for example, build it with `VITE_API_URL` set to the server's address.

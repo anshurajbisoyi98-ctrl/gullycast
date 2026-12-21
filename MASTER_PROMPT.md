@@ -31,7 +31,7 @@ TypeScript throughout, in one repository, deployed as one service on one origin:
 - Client: React and Vite, built to static files that the server serves. Landing page at `/`, match centre at `/match/demo`.
 - Shared package: ball types, validation schemas, and the scoring engine as pure functions, used by server, client and tests.
 - Tests: Vitest for units and contract, Playwright for the main user flows, a k6 or Node script for the 50-client test.
-- Hosting: Render for the server, Postgres and Redis, and Vercel for the site (first planned for Railway). The host must support long-lived WebSockets.
+- Hosting: Railway for the server, Postgres, Redis and the site (see `docs/DEPLOY.md`). The host must support long-lived WebSockets.
 
 Change a choice only for a concrete reason, and record it in `docs/DECISIONS.md`.
 
