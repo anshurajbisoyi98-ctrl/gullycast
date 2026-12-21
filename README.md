@@ -38,9 +38,9 @@ The shared fan login has shared limits: one prediction an over and 5 messages pe
 | M7 Phone layout, loading, empty and error states, accessibility | Done |
 | G1 Two instances over Redis | Done and tested on one machine. The free host runs only one |
 | G2 Innings summary | Done |
-| Bonus: wicket alerts | Works in Chrome on a Mac. Not yet tried on a phone |
-| Bonus: offline scorecard | Works in Chromium. Not yet tried on a phone |
-| Bonus: voice questions | Works in Chrome on a Mac. Not yet tried on a phone |
+| Bonus: wicket alerts | Works in Chrome on a Mac and on Android. Not yet tried on an iPhone |
+| Bonus: offline scorecard | Works in Chrome on Android. Not yet tried on an iPhone |
+| Bonus: voice questions | Works in Chrome on a Mac and on Android. Not yet tried on an iPhone |
 
 ## How it fits together
 
