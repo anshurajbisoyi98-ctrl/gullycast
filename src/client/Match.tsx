@@ -11,14 +11,14 @@ import { Icon } from './icons.tsx';
 import { Login } from './Login.tsx';
 import { Ask, Card, Chat, Feed, Leaders, Predict } from './panels.tsx';
 import { Roll } from './Score.tsx';
-import { Form, Middle, useHistory } from './Stats.tsx';
+import { Matches, Middle, NextMatch, Players, useHistory } from './Stats.tsx';
 import { type LiveMatch, useMatch } from './useMatch.ts';
 import { WicketAlerts } from './WicketAlerts.tsx';
 
 const features = () => import('./motion.ts').then((x) => x.default);
 const TABS = [['Home', 'home'], ['Chat', 'talk'], ['Scorecard', 'card'], ['Analysis', 'bars']] as const;
 type Tab = (typeof TABS)[number][0];
-const PARTS = ['Graphs', 'Form', 'Leaders'] as const;
+const PARTS = ['Graphs', 'Players', 'Matches', 'Leaders'] as const;
 
 const small = matchMedia('(max-width: 1179px)');
 const useSmall = () => useSyncExternalStore((f) => { small.addEventListener('change', f); return () => small.removeEventListener('change', f); }, () => small.matches);
@@ -84,7 +84,7 @@ export function Match({ id }: { id: string }) {
         <h1 className="sr">{match.data ? `${match.data.match.teamA} v ${match.data.match.teamB}, live` : 'Live match'}</h1>
         <Freshness match={match} />
         <Sides match={match} />
-        <div className="score"><Board match={match} fresh={false} heading="h2" /><span ref={board} className="gone-past" /></div>
+        <div className="score"><Board match={match} fresh={false} heading="h2" past={record} /><span ref={board} className="gone-past" /></div>
         <WinChance match={match} />
         <div className="call-over"><Predict match={match} id={id} needLogin={needLogin} onLeaders={() => { setPart('Leaders'); show('Analysis'); }} /></div>
         <div className="ask-match"><Ask id={id} needLogin={needLogin} /></div>
@@ -100,11 +100,11 @@ export function Match({ id }: { id: string }) {
           <div data-panel="Home"><Feed match={match} /></div>
           <div data-panel="Scorecard"><Card match={match} /></div>
           <div data-panel="Analysis">
-            <div className="pick" role="group" aria-label="Analysis">{PARTS.map((p) => <button key={p} className="pill" aria-pressed={part === p} onClick={() => setPart(p)}>{p === 'Leaders' ? 'Leaderboard' : p}</button>)}</div>
-            {part === 'Graphs' ? <><Graphs match={match} /><Middle match={match} past={record} /></> : part === 'Form' ? <Form match={match} past={record} /> : <Leaders match={match} />}
+            <div className="pick" role="group" aria-label="Analysis">{PARTS.map((p) => <button key={p} className="pill" aria-pressed={part === p} onClick={() => setPart(p)}>{p}</button>)}</div>
+            {part === 'Graphs' ? <><Graphs match={match} /><Middle match={match} past={record} /></> : part === 'Players' ? <Players match={match} past={record} /> : part === 'Matches' ? <Matches match={match} past={record} /> : <Leaders match={match} />}
           </div>
         </div>
-        <div className="extras"><WicketAlerts id={id} needLogin={needLogin} /><SoundSwitch /></div>
+        <div className="extras"><NextMatch match={match} past={record} onMore={() => { setPart('Matches'); show('Analysis'); }} /><WicketAlerts id={id} needLogin={needLogin} /><SoundSwitch /></div>
         <div className="room"><Chat match={match} id={id} needLogin={needLogin} /><Cheers match={match} /></div>
       </main>
       <Announcer match={match} />

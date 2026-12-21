@@ -72,7 +72,7 @@ The shared fan login has shared limits: one prediction an over and 5 messages pe
 | G1 Two instances over Redis | Done. The live site runs two copies of the server |
 | G2 Innings summary | Done |
 | Extra: win chance and graphs | Done |
-| Extra: form, past meetings, batter against bowler, phases, stands, fielding | Done |
+| Extra: each player's previous matches, past results, the next match, batter against bowler, phases, stands, fielding | Done |
 | Extra: feed filters, boundary bursts, sound, pictures to share | Done |
 | Extra: team support, viewer count, emoji cheers | Done |
 | Extra: fan rooms with invite links | Done |

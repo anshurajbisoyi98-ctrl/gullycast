@@ -108,13 +108,14 @@ export interface PlayerForm {
   team: string;
   /** Newest first. Matches in which the player did not bat are left out. */
   scores: Score[];
-  /** The last time the teams met. Null where the player did not bat or bowl. */
-  last: { bat: Score | null; bowl: { wickets: number; runs: number; legalBalls: number } | null };
+  /** Newest first, from the last five matches in which the player bowled. */
+  figures: { wickets: number; runs: number; legalBalls: number }[];
   /** Over the last five matches. */
   field: { catches: number; runOuts: number; stumpings: number };
 }
 export interface Matchup { runs: number; balls: number; outs: number }
 export interface History { matches: number; recent: PastMatch[]; players: Record<string, PlayerForm>; matchups: Record<string, Matchup> }
+export const chip = (s: Score) => `${s.runs}${s.out ? '' : '*'}`;
 export const pair = (batter: string, bowler: string) => `${batter}|${bowler}`;
 
 /** Past meetings of the two teams, oldest first. Every match given must be whole. */
@@ -123,12 +124,11 @@ export function history(past: Ball[][], squads: Record<string, string[]>): Histo
   const five = cards.slice(0, 5);
   const bat = (name: string, m: (typeof cards)[number]): Score | null => { const b = m.card.innings.flatMap((i) => i.batters).find((x) => x.name === name); return b ? { runs: b.runs, balls: b.balls, out: b.out !== null } : null; };
   const players = Object.fromEntries(Object.entries(squads).flatMap(([team, names]) => names.map((name) => [team, name])).map(([team, name]): [string, PlayerForm] => {
-    const bowled = cards[0]?.card.innings.flatMap((i) => i.bowlers).find((x) => x.name === name);
     const f = fielding(five.flatMap((m) => m.balls)).find((x) => x.name === name);
     return [name, {
       team,
       scores: cards.map((m) => bat(name, m)).filter((s) => s !== null).slice(0, 5),
-      last: { bat: cards[0] ? bat(name, cards[0]) : null, bowl: bowled ? { wickets: bowled.wickets, runs: bowled.runs, legalBalls: bowled.legalBalls } : null },
+      figures: cards.flatMap((m) => m.card.innings.flatMap((i) => i.bowlers).filter((x) => x.name === name)).slice(0, 5).map(({ wickets, runs, legalBalls }) => ({ wickets, runs, legalBalls })),
       field: { catches: f?.catches ?? 0, runOuts: f?.runOuts ?? 0, stumpings: f?.stumpings ?? 0 },
     }];
   }));

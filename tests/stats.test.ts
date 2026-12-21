@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { addBall, scorecard } from '../src/shared/scoring.ts';
+import { battingOrder, addBall, scorecard } from '../src/shared/scoring.ts';
 import { breakdown, currentStand, dotPercent, fielding, history, milestones, neededRate, onHatTrick, pair, phases, projected, strikeRate } from '../src/shared/stats.ts';
 import type { Ball, Delivery, Scorecard } from '../src/shared/types.ts';
 import { nextBall } from '../src/server/simulator.ts';
@@ -95,6 +95,9 @@ test('over 40 simulated matches, every breakdown adds up to the scorecard', () =
   expect(h.recent.map((r) => r.cycle)).toEqual([40, 39, 38, 37, 36]);
   const opener = 'Arnav Kelkar'; // bats in every match
   expect(h.players[opener].scores.map((s) => s.runs)).toEqual(past.slice(-5).reverse().map((b) => scorecard(b).innings.flatMap((i) => i.batters).find((x) => x.name === opener)!.runs));
+  const bowls = past.slice(-5).reverse().map((b) => scorecard(b).innings.flatMap((i) => i.bowlers).find((x) => x.name === 'Harish Thangavel')!);
+  expect(h.players['Harish Thangavel'].figures).toEqual(bowls.map(({ wickets, runs, legalBalls }) => ({ wickets, runs, legalBalls })));
+  for (const balls of past) expect(balls[0].battingTeam).toBe(battingOrder(balls[0].cycle, ['Bandra Breakers', 'Chepauk Chargers'])[0]);
   const met = past.flat().filter((b) => b.batter === opener && b.bowler === 'Harish Thangavel');
   expect(h.matchups[pair(opener, 'Harish Thangavel')]).toEqual({ runs: met.reduce((t, b) => t + b.runsBat, 0), balls: met.filter((b) => b.extraType !== 'wide').length, outs: met.filter((b) => b.wicket && b.wicket.kind !== 'runout').length });
   expect(history([], SQUADS)).toMatchObject({ matches: 0, recent: [], matchups: {} });

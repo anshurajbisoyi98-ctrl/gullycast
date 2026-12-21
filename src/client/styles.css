@@ -168,6 +168,8 @@ label small { font-weight: 400; }
 /* Graphs */
 [data-panel='Analysis'] > * + * { margin-top: 14px; }
 [data-panel='Analysis'] > .pick { margin: 0; padding: 0; }
+[data-panel='Analysis'] > .pick button { flex: 1 0 auto; padding-inline: 12px; }
+@media (min-width: 1180px) { [data-panel='Analysis'] > .pick button { flex: none; padding-inline: 16px; } }
 .graph { position: relative; min-height: 216px; touch-action: pan-y; }
 .graph svg { display: block; overflow: visible; }
 .graph text { fill: var(--soft); font-size: 13px; }
@@ -215,6 +217,11 @@ h4 { margin: 14px 0 6px; font-size: 1rem; font-weight: 600; }
 .badges { display: flex; gap: 6px; } .badges:empty { display: none; }
 .badges b { margin-top: 10px; padding: 6px 12px 3px; border-radius: 99px; background: var(--needed); color: #1c1200; font-size: .9375rem; line-height: 1.3; }
 .crease span small { display: inline; margin-left: 8px; font-weight: 400; white-space: nowrap; }
+.crease .lately { display: block; font-size: .875rem; font-weight: 400; line-height: 1.5; color: var(--soft); }
+.crease .lately b { margin-left: 8px; font-weight: 600; color: var(--ink); }
+.next .lead { font-weight: 600; }
+.next h3 { margin: 14px 0 2px; font-size: 1rem; }
+.next li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 6px 0 2px; } .next li span { color: var(--soft); } .next li b { color: var(--ink); }
 .pick { display: flex; gap: 6px; margin: 0 -18px 12px; padding: 0 18px; overflow-x: auto; scrollbar-width: none; }
 .pick button[aria-pressed='true'], .match .pick button[aria-pressed='true'] { background: var(--ink); color: var(--ground); }
 .pick button { flex: none; min-height: 44px; padding: 9px 15px 6px; background: var(--lift); }
@@ -232,7 +239,8 @@ h4 { margin: 14px 0 6px; font-size: 1rem; font-weight: 600; }
 .meetings small { display: block; }
 .form > ul > li { padding: 14px 0 12px; border-top: 1px solid var(--line); }
 .form > .hint { margin-bottom: 12px; }
-.form h3 { font-size: 1.0625rem; }
+.form h3 { font-size: 1.0625rem; margin-bottom: 4px; }
+.form li small { color: var(--soft); }
 .form ol { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 6px; }
 .form ol li { min-width: 44px; padding: 6px 10px 3px; border-radius: 9px; background: var(--lift); font-weight: 600; line-height: 1.3; text-align: center; }
 .form ol li[data-big] { background: var(--grass); color: #fff; } .form ol .none { background: none; padding-left: 0; font-weight: 400; color: var(--soft); }

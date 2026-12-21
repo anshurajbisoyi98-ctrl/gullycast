@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
-import { oversText, runRate } from '../shared/scoring.ts';
-import { breakdown, currentStand, type History, pair, phases, projected, type Score, strikeRate } from '../shared/stats.ts';
+import { battingOrder, oversText, runRate } from '../shared/scoring.ts';
+import { breakdown, chip, currentStand, type History, pair, phases, projected, strikeRate } from '../shared/stats.ts';
 import { api } from './api.ts';
 import { Page } from './panels.tsx';
 import type { LiveMatch } from './useMatch.ts';
 
 const last = (name: string) => name.split(' ').at(-1)!;
-const chip = (s: Score) => `${s.runs}${s.out ? '' : '*'}`;
 
 /** Asked for once per match: past matches only change when this one ends. */
 export function useHistory(id: string, cycle: number | undefined) {
@@ -14,7 +13,7 @@ export function useHistory(id: string, cycle: number | undefined) {
   useEffect(() => {
     if (cycle === undefined) return;
     let gone = false;
-    api<History>('GET', `/api/matches/${id}/history`).then((h) => { if (!gone) setPast(h); }, () => { /* offline: the live match still works */ });
+    api<History>('GET', `/api/matches/${id}/history`).then((h) => { if (!gone && Object.values(h.players).every((p) => p.figures)) setPast(h); /* a server still on the last version sends no figures */ }, () => { /* offline: the live match still works */ });
     return () => { gone = true; };
   }, [id, cycle]);
   return past;
@@ -44,39 +43,70 @@ export function Middle({ match, past }: { match: LiveMatch; past: History | null
   );
 }
 
-/** Results and form from the matches these two teams have already played here. */
-export function Form({ match, past }: { match: LiveMatch; past: History | null }) {
+/** Who plays next and when. The demo plays these two teams again as soon as a match ends, so the time left is worked out from the balls left and the pace so far. */
+export function NextMatch({ match, past, onMore }: { match: LiveMatch; past: History | null; onMore?: () => void }) {
+  const { data, card } = match;
+  const inn = card.innings.at(-1);
+  if (!data || !inn) return null;
+  const { balls } = data, teams: [string, string] = [data.match.teamA, data.match.teamB];
+  const [first] = battingOrder(card.cycle + 1, teams);
+  const left = card.result ? 0 : 120 - inn.legalBalls + (inn.number === 1 ? 120 : 0);
+  const pace = balls.length > 6 ? (balls.at(-1)!.ts - balls[0].ts) / (balls.length - 1) : null;
+  const minutes = pace && Math.round((left * pace) / 60_000);
+  const best = teams.map((team) => Object.entries(past?.players ?? {}).filter(([, p]) => p.team === team && p.scores.length).map(([name, p]) => ({ name, runs: p.scores.reduce((t, x) => t + x.runs, 0), times: p.scores.length })).sort((a, b) => b.runs - a.runs)[0]).filter(Boolean);
+  return (
+    <Page title="Next match" className="next" extra={onMore && <button className="plain" onClick={onMore}>Past matches</button>}>
+      <p className="lead">{teams[0]} v {teams[1]}</p>
+      <p>{first} bat first. {left === 0 ? 'Starting now.' : !minutes ? 'It starts as soon as this one ends.' : `It starts when this one ends, in about ${minutes} minute${minutes === 1 ? '' : 's'}${inn.number === 2 ? ' or sooner' : ''}.`}</p>
+      {!onMore && best.length > 0 && <><h3>In form</h3><ul>{best.map((b) => <li key={b.name}>{b.name} <span><b>{b.runs}</b> runs in {b.times === 1 ? 'one innings' : `the last ${b.times} innings`}</span></li>)}</ul></>}
+    </Page>
+  );
+}
+
+/** The next match, then the ones these two teams have already played here. */
+export function Matches({ match, past }: { match: LiveMatch; past: History | null }) {
+  return (
+    <>
+      <NextMatch match={match} past={past} />
+      <Page title="Previous matches" className="meetings">
+        {!past?.matches ? <p className="empty">{past ? 'These teams are meeting for the first time. Results appear after this match.' : 'Looking up past matches…'}</p>
+          : <ol>{past.recent.map((m) => (
+            <li key={m.cycle}><b>{m.result}</b><small>{m.innings.map((i) => `${i.team} ${i.runs}/${i.wickets} (${oversText(i.legalBalls)})`).join(', ')}</small></li>
+          ))}</ol>}
+      </Page>
+    </>
+  );
+}
+
+/** How each player did in the matches before this one. */
+export function Players({ match, past }: { match: LiveMatch; past: History | null }) {
   const { data, card } = match;
   const [team, setTeam] = useState<string | null>(null);
-  if (!data) return <Page title="Form">{null}</Page>;
-  if (!past) return <Page title="Form"><p className="empty">Looking up past matches…</p></Page>;
-  if (!past.matches) return <Page title="Form"><p className="empty">These teams are meeting for the first time. Form appears after this match.</p></Page>;
+  if (!data || !past?.matches) return <Page title="Previous matches, player by player"><p className="empty">{past ? 'These teams are meeting for the first time. Past scores appear after this match.' : 'Looking up past matches…'}</p></Page>;
   const teams = [data.match.teamA, data.match.teamB];
   const shown = team ?? card.innings.at(-1)?.battingTeam ?? teams[0];
   return (
-    <>
-      <Page title="Last meetings" className="meetings">
-        <ol>{past.recent.map((m) => (
-          <li key={m.cycle}><b>{m.result}</b><small>{m.innings.map((i) => `${i.team} ${i.runs}/${i.wickets} (${oversText(i.legalBalls)})`).join(', ')}</small></li>
-        ))}</ol>
-      </Page>
-      <Page title="Player form" className="form">
-        <div className="pick" role="group" aria-label="Team">{teams.map((t) => <button key={t} className="pill" aria-pressed={shown === t} onClick={() => setTeam(t)}>{t}</button>)}</div>
-        <p className="hint">Last five scores, newest first. * means not out.</p>
-        <ul>{Object.entries(past.players).filter(([, p]) => p.team === shown).map(([name, p]) => {
-          const { catches, runOuts, stumpings } = p.field;
-          const field = [catches && `${catches} catch${catches === 1 ? '' : 'es'}`, runOuts && `${runOuts} run-out${runOuts === 1 ? '' : 's'}`, stumpings && `${stumpings} stumping${stumpings === 1 ? '' : 's'}`].filter(Boolean).join(', ');
-          const met = [p.last.bat && `${chip(p.last.bat)} off ${p.last.bat.balls}`, p.last.bowl && `${p.last.bowl.wickets}/${p.last.bowl.runs} in ${oversText(p.last.bowl.legalBalls)} overs`].filter(Boolean).join(' and ');
-          return (
-            <li key={name}>
-              <h3>{name}</h3>
-              <ol aria-label={`${name}, last scores`}>{p.scores.length ? p.scores.map((s, i) => <li key={i} data-big={s.runs >= 50 || undefined}>{chip(s)}</li>) : <li className="none">Has not batted</li>}</ol>
-              <p className="hint">{met ? `Last meeting: ${met}. ` : ''}{field && `In the last ${Math.min(5, past.matches)}: ${field}.`}</p>
-            </li>
-          );
-        })}</ul>
-      </Page>
-    </>
+    <Page title="Previous matches, player by player" className="form">
+      <div className="pick" role="group" aria-label="Team">{teams.map((t) => <button key={t} className="pill" aria-pressed={shown === t} onClick={() => setTeam(t)}>{t}</button>)}</div>
+      <p className="hint">Up to five each, newest first. * means not out.</p>
+      <ul>{Object.entries(past.players).filter(([, p]) => p.team === shown).map(([name, p]) => {
+        const { catches, runOuts, stumpings } = p.field;
+        const field = [catches && `${catches} catch${catches === 1 ? '' : 'es'}`, runOuts && `${runOuts} run-out${runOuts === 1 ? '' : 's'}`, stumpings && `${stumpings} stumping${stumpings === 1 ? '' : 's'}`].filter(Boolean).join(', ');
+        const runs = p.scores.reduce((t, s) => t + s.runs, 0), balls = p.scores.reduce((t, s) => t + s.balls, 0);
+        const wickets = p.figures.reduce((t, f) => t + f.wickets, 0), given = p.figures.reduce((t, f) => t + f.runs, 0), bowled = p.figures.reduce((t, f) => t + f.legalBalls, 0);
+        return (
+          <li key={name}>
+            <h3>{name}</h3>
+            {p.scores.length > 0 && <><p>Batting <small>{runs} runs{balls > 0 && `, strike rate ${strikeRate(runs, balls)}`}</small></p>
+              <ol aria-label={`${name}, last scores`}>{p.scores.map((s, i) => <li key={i} data-big={s.runs >= 50 || undefined}>{chip(s)}</li>)}</ol></>}
+            {p.figures.length > 0 && <><p>Bowling <small>{wickets} wicket{wickets === 1 ? '' : 's'}{bowled > 0 && `, ${runRate(given, bowled).toFixed(1)} an over`}</small></p>
+              <ol aria-label={`${name}, last bowling figures`}>{p.figures.map((f, i) => <li key={i} data-big={f.wickets >= 3 || undefined}>{f.wickets}/{f.runs}</li>)}</ol></>}
+            {!p.scores.length && !p.figures.length && <p className="hint">Has not batted or bowled yet.</p>}
+            {field && <p className="hint">Fielding: {field}</p>}
+          </li>
+        );
+      })}</ul>
+    </Page>
   );
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { oversText, runRate } from '../shared/scoring.ts';
-import { neededRate, onHatTrick, strikeRate } from '../shared/stats.ts';
+import { chip, type History, neededRate, onHatTrick, strikeRate } from '../shared/stats.ts';
 import { Roll } from './Score.tsx';
 import type { LiveMatch } from './useMatch.ts';
 
@@ -15,7 +15,7 @@ export function Freshness({ match }: { match: LiveMatch }) {
   return <p className={`fresh ${status}`}><span className="lamp" aria-hidden="true" />{text}</p>;
 }
 
-export function Board({ match, heading: Heading = 'h1', fresh = true }: { match: LiveMatch; heading?: 'h1' | 'h2'; fresh?: boolean }) {
+export function Board({ match, heading: Heading = 'h1', fresh = true, past }: { match: LiveMatch; heading?: 'h1' | 'h2'; fresh?: boolean; past?: History | null }) {
   const { card, lastBall, data, status } = match;
   const inn = card.innings.at(-1);
   const [slow, setSlow] = useState(false);
@@ -61,9 +61,9 @@ export function Board({ match, heading: Heading = 'h1', fresh = true }: { match:
       <ul className="crease">
         {[inn.striker, inn.nonStriker].map((n, i) => {
           const b = at(n);
-          return <li key={i} className={i === 0 && n ? 'striker' : ''}><span>{n ?? 'New batter coming in'}{i === 0 && n && <span className="sr">, on strike</span>}{!!b?.balls && <small>SR {strikeRate(b.runs, b.balls)}</small>}</span>{n && <b>{b?.runs ?? 0} <small>{b?.balls ?? 0}</small></b>}</li>;
+          return <li key={i} className={i === 0 && n ? 'striker' : ''}><span>{n ?? 'New batter coming in'}{i === 0 && n && <span className="sr">, on strike</span>}{!!b?.balls && <small>SR {strikeRate(b.runs, b.balls)}</small>}{n && past !== undefined && <Lately past={past} label="Last scores" items={past?.players[n]?.scores.map(chip)} />}</span>{n && <b>{b?.runs ?? 0} <small>{b?.balls ?? 0}</small></b>}</li>;
         })}
-        <li><span>{bowler.name}{bowler.legalBalls > 0 && <small>Econ {runRate(bowler.runs, bowler.legalBalls).toFixed(1)}</small>}</span><b>{bowler.wickets}/{bowler.runs} <small>{oversText(bowler.legalBalls)}</small></b></li>
+        <li><span>{bowler.name}{bowler.legalBalls > 0 && <small>Econ {runRate(bowler.runs, bowler.legalBalls).toFixed(1)}</small>}{past !== undefined && <Lately past={past} label="Last figures" items={past?.players[bowler.name]?.figures.map((f) => `${f.wickets}/${f.runs}`)} />}</span><b>{bowler.wickets}/{bowler.runs} <small>{oversText(bowler.legalBalls)}</small></b></li>
       </ul>
       <ol className="this-over" aria-label={`Over ${over.over} so far`}>
         {over.balls.map((n, i) => <li key={`${over.over}.${i}`} data-kind={kindOf(n)}>{n}</li>)}
@@ -72,6 +72,11 @@ export function Board({ match, heading: Heading = 'h1', fresh = true }: { match:
       <p className="last-ball" key={ball.seq}><span>{ball.commentary}</span></p>
     </section>
   );
+}
+
+/** What this player did in the last three matches they had a part in. The line keeps its place while it loads. */
+function Lately({ past, label, items }: { past: History | null; label: string; items?: string[] }) {
+  return <span className="lately">{!past ? '\u00a0' : items?.length ? <>{label} {items.slice(0, 3).map((s, i) => <b key={i}>{s}</b>)}</> : 'No earlier matches yet'}</span>;
 }
 
 export const kindOf = (n: string) => (n === 'W' ? 'wicket' : /^[46]$/.test(n) ? 'boundary' : /[a-z]/.test(n) ? 'extra' : undefined);

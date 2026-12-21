@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { type APIRequestContext, type Browser, expect, type Page, test } from '@playwright/test';
-import { notation, oversText, runRate } from '../../src/shared/scoring.ts';
-import { strikeRate } from '../../src/shared/stats.ts';
+import { battingOrder, notation, oversText, runRate } from '../../src/shared/scoring.ts';
+import { chip, type History, strikeRate } from '../../src/shared/stats.ts';
 import type { Ball, Innings } from '../../src/shared/types.ts';
 import { ADMIN } from '../helpers.ts';
 
@@ -23,7 +23,7 @@ const fan = async (browser: Browser, name: string) => {
   await expect(page.getByRole('button', { name: `Log out ${name}` })).toBeVisible();
   return page;
 };
-const IN_ANALYSIS: Record<string, string> = { Graphs: 'Graphs', Form: 'Form', Leaders: 'Leaderboard' };
+const IN_ANALYSIS: Record<string, string> = { Graphs: 'Graphs', Players: 'Players', Matches: 'Matches', Leaders: 'Leaders' };
 const tab = async (page: Page, name: string) => {
   await page.getByRole('navigation').getByRole('button', { name: IN_ANALYSIS[name] ? 'Analysis' : name }).click();
   if (IN_ANALYSIS[name]) await page.getByRole('group', { name: 'Analysis' }).getByRole('button', { name: IN_ANALYSIS[name] }).click();
@@ -140,8 +140,15 @@ test('filters, over rows, where the runs came from and form all match the balls'
   await tab(page, 'Graphs');
   const runs = await page.locator('.shots td b').allTextContents();
   expect(runs.reduce((t, r) => t + Number(r), 0)).toBe(last.score.runs);
-  await tab(page, 'Form');
-  const past = await (await request.get('/api/matches/demo/history')).json() as { recent: { result: string }[] };
+  const past = await (await request.get('/api/matches/demo/history')).json() as History;
+  // Every player's earlier scores: beside the batters on the board, and in full under Players.
+  const batter = (await page.request.get('/api/matches/demo/scorecard').then((r) => r.json()) as { innings: Innings[] }).innings.at(-1)!.striker;
+  if (batter) await expect(page.locator('.striker .lately b')).toHaveText(past.players[batter].scores.slice(0, 3).map(chip));
+  await tab(page, 'Players');
+  await page.getByRole('group', { name: 'Team' }).getByRole('button', { name: 'Bandra Breakers' }).click();
+  await expect(page.getByRole('list', { name: 'Arnav Kelkar, last scores' }).locator('li')).toHaveText(past.players['Arnav Kelkar'].scores.map(chip));
+  await tab(page, 'Matches');
+  await expect(page.locator('.next:visible')).toContainText(`${battingOrder(last.cycle + 1, ['Bandra Breakers', 'Chepauk Chargers'])[0]} bat first`);
   expect(past.recent.length).toBeGreaterThan(0);
   await expect(page.locator('.meetings b')).toHaveText(past.recent.map((r) => r.result));
 });
@@ -219,7 +226,7 @@ test('the worst names and messages do not break a small phone', async ({ browser
   await expect(a.getByRole('button', { name: /6–10/ })).toBeEnabled();
   await a.getByRole('button', { name: /6–10/ }).click();
   await expect(a.getByText(/You’re in/)).toBeVisible();
-  for (const t of ['Chat', 'Graphs', 'Leaders', 'Scorecard', 'Form', 'Home']) {
+  for (const t of ['Chat', 'Graphs', 'Leaders', 'Scorecard', 'Players', 'Matches', 'Home']) {
     await tab(a, t);
     expect(await a.evaluate(() => document.documentElement.scrollWidth - innerWidth), t).toBeLessThanOrEqual(0);
     await a.screenshot({ path: `.local/worst-${t}.png` });

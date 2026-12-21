@@ -141,6 +141,9 @@ export function addBall(card: Scorecard, b: Ball): Scorecard {
   return card;
 }
 
+/** Teams swap who bats first each time the demo loops. */
+export const battingOrder = <T>(cycle: number, [a, b]: [T, T]): [T, T] => (cycle % 2 ? [a, b] : [b, a]);
+
 /** Balls of one cycle, in seq order, to a full scorecard. */
 export function scorecard(balls: Ball[]): Scorecard {
   const card: Scorecard = { cycle: balls[0]?.cycle ?? 1, innings: [], result: null };

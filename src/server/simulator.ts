@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import { OUTCOMES, winChance } from '../shared/chance.ts';
-import { addBall, isLegal, newInnings, openAfter, oversText, runRate, scorecard } from '../shared/scoring.ts';
+import { addBall, battingOrder, isLegal, newInnings, openAfter, oversText, runRate, scorecard } from '../shared/scoring.ts';
 import type { Ball, Delivery, Innings, Scorecard } from '../shared/types.ts';
 import { publish } from './bus.ts';
 import { commentate, loadStock, stockLine, stockUp, templateLine } from './commentary.ts';
@@ -45,8 +45,7 @@ export function nextBall(card: Scorecard, teams: [string, string], at: { matchId
     const restart = inn?.number === 2;
     if (restart) cycle++;
     const number = inn && !restart ? 2 : 1;
-    // Teams swap who bats first each time the demo loops.
-    const [first, second] = cycle % 2 ? teams : [teams[1], teams[0]];
+    const [first, second] = battingOrder(cycle, teams);
     inn = newInnings(number, number === 1 ? first : second, number === 1 ? second : first, number === 2 ? card.innings[0].runs + 1 : null);
   }
   const waiting = SQUADS[inn.battingTeam].filter((n) => !inn.batters.some((b) => b.name === n));
