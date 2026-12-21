@@ -1,0 +1,31 @@
+# Walkthrough questions
+
+## How does a reconnecting fan get missed balls?
+
+Every ball has a `seq` with no gaps, given out under a row lock when it is saved. The browser remembers the last one it showed and reconnects with `since=<seq>`.
+
+The hub marks the fan as catching up and sends what they missed from the last 1,000 balls in memory, or from Postgres if they were away longer. When they reach the newest ball, the final send and the switch to live happen in one turn of the event loop. No ball can be published in between, so none is lost, doubled or out of order.
+
+Two more guards. If Redis loses a message, the hub sees the jump in `seq` and reads the gap from Postgres. If the browser ever sees a jump, it reconnects from its last good ball. Tests: `tests/contract.test.ts` (reconnects landing during publishing) and `tests/failover.test.ts` (the bowling instance is killed).
+
+## How do you stop the AI from inventing stats?
+
+By never letting it write one.
+
+- **Ask the match.** The model sees the question, not the data. It picks one of 22 fixed queries, or "unsupported". Our code runs the query on the stored balls and writes the sentence. A model that is tricked or confused can pick the wrong query, but it cannot produce a number.
+- **Commentary.** The model gets only the facts of that ball. Its line is dropped if it contains a number or a name that is not in those facts, or describes something else, such as a six that was not hit. The template line that went out with the ball then stays.
+- **Innings summary.** Same check, with a computed summary to fall back on.
+
+What the checks cannot catch is tone: a line can call an ordinary single "brilliant".
+
+## What breaks first at 100,000 fans?
+
+These are estimates, not measurements. We have tested 50 fans under load and a few hundred reconnecting at once in the replay tests.
+
+1. **Chat.** Every message goes to every fan, so 10 messages a second is a million sends a second. Fix: batch several times a second, then split fans into rooms.
+2. **Reconnect storms.** A deploy or network blip brings everyone back at once, and each page load runs several queries. Clients already spread out with random backoff and replay comes from memory. Next: cache the match snapshot for a second.
+3. **Sockets per process.** One Node process will hold tens of thousands at most, so expect 7 to 10 instances. Redis already carries one copy of each ball per instance, so this is adding replicas.
+4. **Predictions.** Thousands arrive in the seconds before an over and queue behind the match row. Fix: buffer in Redis, write in bulk.
+5. **LLM limits.** Commentary is one call per ball whatever the crowd. Ask and moderation grow with fans, and have a daily cap and a fallback.
+
+Balls themselves are cheap: one small message every 2.4 seconds.
