@@ -14,6 +14,9 @@ test('one instance bowls, the other takes over when it dies, and no fan misses a
     expect(Math.min(...gaps(fans[1]))).toBeGreaterThan(1900); // two simulators would halve this
     expect(Math.max(...gaps(fans[1]))).toBeLessThan(3000);
 
+    // The instance in waiting asks for the match three times a second, for weeks. It must leave nothing behind each time.
+    expect(a.log() + b.log()).not.toContain('MaxListenersExceededWarning');
+
     await a.stop('SIGKILL'); // no goodbye
     const before = fans[1].balls.length;
     await until(() => fans[1].balls.length >= before + 3, 15_000);

@@ -11,7 +11,7 @@ const redisUrl = () => `${process.env.TEST_REDIS_URL ?? 'redis://127.0.0.1:6399'
 export const ADMIN = { email: 'admin@test.local', password: 'admin-for-tests' };
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export interface Instance { url: string; process: ChildProcess; stop: (signal?: NodeJS.Signals) => Promise<void> }
+export interface Instance { url: string; process: ChildProcess; log: () => string; stop: (signal?: NodeJS.Signals) => Promise<void> }
 
 export async function startInstance(port: number, env: Record<string, string> = {}): Promise<Instance> {
   const child = spawn(process.execPath, ['src/server/index.ts'], {
@@ -27,7 +27,7 @@ export async function startInstance(port: number, env: Record<string, string> = 
     await sleep(100);
   }
   return {
-    url, process: child,
+    url, process: child, log: () => log,
     stop: (signal = 'SIGTERM') => new Promise((r) => { if (child.exitCode !== null || child.signalCode) return r(); child.once('exit', () => r()); child.kill(signal); }),
   };
 }

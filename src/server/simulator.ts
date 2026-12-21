@@ -168,7 +168,7 @@ export function startSimulator(matchId: string) {
     try {
       const { rows } = await c.query('select pg_try_advisory_lock(7002, hashtext($1)) as ok', [matchId]);
       if (rows[0].ok) { lock = c; await settlePredictions(matchId); return; }
-      c.release();
+      c.off('error', lost).off('end', lost).release(); // back to the pool as it came
     } catch (e) { lost(); c.release(e as Error); throw e; }
   };
 

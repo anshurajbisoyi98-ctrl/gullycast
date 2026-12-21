@@ -34,7 +34,8 @@ await wait(half);
 const bad = all.filter((f) => !f.seqs.length || f.seqs.some((s, i) => i > 0 && s !== f.seqs[i - 1] + 1));
 const last = Math.min(...all.map((f) => f.seqs.at(-1) ?? 0));
 const steady = all.slice(10);
-const spreads = [...(steady[0]?.at.keys() ?? [])].filter((s) => s <= last).map((s) => { const t = steady.map((f) => f.at.get(s) ?? Infinity); return Math.max(...t) - Math.min(...t); });
+const first = Math.max(...steady.map((f) => f.seqs[0] ?? 0)); // some fans connect a ball later
+const spreads = [...(steady[0]?.at.keys() ?? [])].filter((s) => s >= first && s <= last).map((s) => { const t = steady.map((f) => f.at.get(s) ?? Infinity); return Math.max(...t) - Math.min(...t); });
 lags.sort((a, b) => a - b);
 const p = (q: number) => lags[Math.min(lags.length - 1, Math.floor(lags.length * q))];
 console.log({ url, fans: all.length, ballsPerFan: steady[0]?.seqs.length, fansWithGapsOrRepeats: bad.length, p50ms: p(0.5), p99ms: p(0.99), maxMs: lags.at(-1), widestSpreadMs: Math.max(...spreads) });
