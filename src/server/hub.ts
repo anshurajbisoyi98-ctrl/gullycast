@@ -1,0 +1,150 @@
+import type { Server } from 'node:http';
+import { WebSocket, WebSocketServer } from 'ws';
+import type { Ball } from '../shared/types.ts';
+import { markWatched, onMessage } from './bus.ts';
+import { query } from './db.ts';
+
+const RING = 1000; // about 40 minutes of balls: ordinary reconnects never touch Postgres
+const BATCH = 1000;
+const MAX_BUFFERED = 1_000_000; // bytes queued for one slow phone before we drop it
+
+interface Client { ws: WebSocket; sent: number; live: boolean; alive: boolean }
+interface Room { clients: Set<Client>; ring: { seq: number; json: string }[]; last: number; lastAt: number; repairing: boolean }
+const rooms = new Map<string, Room>();
+
+export const ballsAfter = (matchId: string, since: number, limit = BATCH) =>
+  query<{ seq: number; json: string }>(
+    'select seq, event::text as json from balls where match_id = $1 and seq > $2 order by seq limit $3',
+    [matchId, since, limit],
+  );
+
+function send(room: Room, c: Client, json: string) {
+  if (c.ws.readyState !== WebSocket.OPEN) return;
+  if (c.ws.bufferedAmount > MAX_BUFFERED) {
+    // It will reconnect with its last seq. One slow phone must not hold memory for everyone.
+    c.ws.terminate();
+    room.clients.delete(c);
+    return;
+  }
+  c.ws.send(json);
+}
+
+function sendBall(room: Room, c: Client, b: { seq: number; json: string }) {
+  if (b.seq <= c.sent) return;
+  c.sent = b.seq;
+  send(room, c, b.json);
+}
+
+function emit(room: Room, b: { seq: number; json: string }) {
+  if (b.seq <= room.last) return;
+  room.last = b.seq;
+  room.lastAt = Date.now();
+  room.ring.push(b);
+  if (room.ring.length > RING) room.ring.shift();
+  for (const c of room.clients) if (c.live) sendBall(room, c, b);
+}
+
+/** Read whatever the bus lost from Postgres. Balls are committed before they are published, so it is always there. */
+async function repair(matchId: string, room: Room) {
+  if (room.repairing) return;
+  room.repairing = true;
+  try {
+    for (;;) {
+      const missed = await ballsAfter(matchId, room.last);
+      if (!missed.length) break;
+      missed.forEach((b) => emit(room, b));
+    }
+  } catch (e) {
+    console.error('hub repair:', (e as Error).message);
+  } finally {
+    room.repairing = false;
+  }
+}
+
+function onBus(matchId: string, seq: number, json: string) {
+  const room = rooms.get(matchId);
+  if (!room) return;
+  if (seq === 0) {
+    const event = JSON.parse(json);
+    if (event.type === 'commentary') {
+      // Later replays should carry the better line.
+      const b = room.ring.find((x) => x.seq === event.seq);
+      if (b) b.json = JSON.stringify({ ...JSON.parse(b.json), commentary: event.text, commentaryBy: event.by } satisfies Ball);
+    }
+    for (const c of room.clients) if (c.live) send(room, c, json);
+  } else if (seq === room.last + 1 && !room.repairing) emit(room, { seq, json });
+  else if (seq > room.last) void repair(matchId, room);
+}
+
+/**
+ * Send everything after `since`, then go live. The last step runs in one synchronous
+ * turn of the event loop, so no ball can arrive between "caught up" and "live".
+ */
+async function replay(matchId: string, room: Room, c: Client, since: number) {
+  c.sent = since;
+  while (c.ws.readyState === WebSocket.OPEN) {
+    const inMemory = room.ring.length > 0 && c.sent >= room.ring[0].seq - 1;
+    if (inMemory || c.sent >= room.last) {
+      for (const b of room.ring) sendBall(room, c, b);
+      c.live = true;
+      return;
+    }
+    for (const b of await ballsAfter(matchId, c.sent)) sendBall(room, c, b);
+    while (c.ws.bufferedAmount > MAX_BUFFERED / 4 && c.ws.readyState === WebSocket.OPEN) {
+      await new Promise((r) => setTimeout(r, 20));
+    }
+  }
+}
+
+export async function startHub(server: Server) {
+  for (const m of await query<{ id: string; last_seq: number }>('select id, last_seq from matches')) {
+    const ring = await ballsAfter(m.id, m.last_seq - RING);
+    rooms.set(m.id, { clients: new Set(), ring, last: ring.at(-1)?.seq ?? m.last_seq, lastAt: Date.now(), repairing: false });
+  }
+  onMessage(onBus);
+
+  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 1024, perMessageDeflate: false });
+  wss.on('connection', (ws, req) => {
+    ws.on('error', () => ws.terminate());
+    const params = new URL(req.url!, 'http://x').searchParams;
+    const matchId = params.get('matchId') ?? '';
+    const room = rooms.get(matchId);
+    if (!room) return ws.close(4404, 'Unknown match');
+    const raw = params.get('since');
+    if (raw !== null && !/^\d{1,15}$/.test(raw)) return ws.close(4400, 'since must be a whole number');
+
+    const c: Client = { ws, sent: room.last, live: false, alive: true };
+    room.clients.add(c);
+    ws.on('close', () => room.clients.delete(c));
+    ws.on('pong', () => (c.alive = true));
+    ws.send(JSON.stringify({ type: 'hello', matchId, lastSeq: room.last }));
+    void markWatched();
+    // A client ahead of us (say, after a database reset) starts from live and sees lastSeq in hello.
+    if (raw === null || Number(raw) > room.last) c.live = true;
+    else replay(matchId, room, c, Number(raw)).catch(() => ws.close(1011, 'Replay failed, reconnect'));
+  });
+
+  const heartbeat = setInterval(() => {
+    let watching = false;
+    for (const room of rooms.values()) {
+      for (const c of room.clients) {
+        watching = true;
+        if (!c.alive) { c.ws.terminate(); continue; }
+        c.alive = false;
+        c.ws.ping();
+      }
+    }
+    if (watching) void markWatched();
+  }, 10_000);
+  // Silence usually means the bus dropped something, so look for ourselves.
+  const watchdog = setInterval(() => {
+    for (const [id, room] of rooms) if (Date.now() - room.lastAt > 3000) void repair(id, room);
+  }, 500);
+
+  return () => {
+    clearInterval(heartbeat);
+    clearInterval(watchdog);
+    for (const room of rooms.values()) for (const c of room.clients) c.ws.close(1012, 'Restarting');
+    wss.close();
+  };
+}
