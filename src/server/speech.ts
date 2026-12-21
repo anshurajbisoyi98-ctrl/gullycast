@@ -15,7 +15,7 @@ export function spoken(text: string): string {
     .replace(/,+(?=[,.])/g, '');
 }
 
-const { key, baseUrl, models, dailyCalls } = config.speech;
+const { key, baseUrl, models, voice, dailyCalls } = config.speech;
 const rest = new Map<string, number>();
 export const speechEnabled = () => key !== '' && models.some((m) => Date.now() >= (rest.get(m) ?? 0));
 
@@ -32,7 +32,7 @@ export async function speak(text: string): Promise<AsyncGenerator<Buffer> | null
         headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
         signal: AbortSignal.any([abort.signal, AbortSignal.timeout(30_000)]),
         // Only the words themselves. These models read any instruction out loud.
-        body: JSON.stringify({ contents: [{ parts: [{ text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Puck' } } } } }),
+        body: JSON.stringify({ contents: [{ parts: [{ text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } } }),
       });
       if (res.status === 429) rest.set(model, Date.now() + 10 * 60_000);
       if (!res.ok || !res.body) throw new Error(`returned ${res.status}`);

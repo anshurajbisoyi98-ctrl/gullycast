@@ -21,6 +21,7 @@
 - The Groq key we tested allows about 100 requests a day per model. A busy day would need a paid plan; until then the other provider, then rules and the word list, take over.
 - Without an LLM key, Ask understands only common English phrasings and moderation is a word list.
 - **Spoken answers use a Gemini voice, streamed.** It starts in about a second instead of waiting for the whole clip. The server signs each answer, so the voice cannot be used to read anything else on our key. If it is slow, over its limit or missing, the best voice in the browser takes over.
+- The voice is Indian English, like the match. A free Gemini key allows only 10 spoken answers a day on the main voice model, with a separate limit on the lighter one. After that the device's own voice reads them, an Indian one if it has one. Real use needs a paid key.
 - Voice needs Chrome, Edge or Safari. The browser may send audio to its own speech service.
 - On iPhone, wicket alerts need the app added to the Home Screen.
 - The name Gullycast has not been checked for trademarks.

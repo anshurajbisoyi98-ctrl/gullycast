@@ -29,6 +29,8 @@ export const config = {
     key: env.GEMINI_API_KEY ?? '',
     baseUrl: (env.SPEECH_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta').replace(/\/$/, ''),
     models: ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'],
+    /** Any id from Gemini's voice library. This one is a young Indian podcast host, "crisp and eager". */
+    voice: env.SPEECH_VOICE || 'en-in-podcaster-7',
     dailyCalls: Number(env.SPEECH_DAILY_CALLS ?? 1000),
   },
   llm: { providers: providers(), dailyCalls: Number(env.LLM_DAILY_CALLS ?? 20000) },

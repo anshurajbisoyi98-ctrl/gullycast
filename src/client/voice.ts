@@ -67,7 +67,8 @@ async function natural(ctx: AudioContext, body: Say, signal: AbortSignal): Promi
 
 function browserVoice(text: string, signal: AbortSignal): Promise<void> {
   if (!('speechSynthesis' in window)) return Promise.resolve();
-  const good = (v: SpeechSynthesisVoice) => (/natural|neural|online|premium|enhanced|google/i.test(v.name) ? 10 : 0) + (/^en[-_]IN/.test(v.lang) ? 3 : /^en[-_]GB/.test(v.lang) ? 2 : 1);
+  // An Indian voice first, then the most natural one.
+  const good = (v: SpeechSynthesisVoice) => (/^en[-_]IN/.test(v.lang) ? 20 : /^en[-_]GB/.test(v.lang) ? 1 : 0) + (/natural|neural|online|premium|enhanced|google/i.test(v.name) ? 10 : 0);
   const voice = speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang)).sort((a, b) => good(b) - good(a))[0];
   return new Promise((done) => {
     const u = new SpeechSynthesisUtterance(text);
