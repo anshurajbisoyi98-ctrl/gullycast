@@ -8,12 +8,13 @@
   },
   "scripts": {
     "dev": "vite",
-    "dev:server": "node --watch src/server/index.ts",
+    "dev:server": "node --env-file-if-exists=.env --watch src/server/index.ts",
     "build": "vite build",
-    "start": "node src/server/index.ts",
+    "start": "node --env-file-if-exists=.env src/server/index.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:ai": "node --env-file-if-exists=.env scripts/check-ai.ts",
     "test:load": "node scripts/load.ts"
   },
   "dependencies": {

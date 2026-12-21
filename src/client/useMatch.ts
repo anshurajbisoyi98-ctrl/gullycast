@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { openAfter, scorecard } from '../shared/scoring.ts';
+import { API } from './api.ts';
 import type { Ball, ChatMessage, InningsSummary, LeaderRow, MatchInfo } from '../shared/types.ts';
 
 interface Snapshot { match: MatchInfo & { previousResult: string | null }; balls: Ball[]; summary: InningsSummary | null; leaderboard: LeaderRow[]; chat: ChatMessage[] }
 export type Status = 'loading' | 'live' | 'reconnecting' | 'offline' | 'paused' | 'failed' | 'missing';
 
+const AWAKE = 240_000; // some hosts put a server to sleep when nothing is sent to it, even with fans connected
 const SILENCE = 9000; // a ball is due every 2.4 s, so this much quiet means a dead socket
 
 export function useMatch(id: string) {
@@ -18,6 +20,7 @@ export function useMatch(id: string) {
     let ws: WebSocket | null = null;
     let timer = 0;
     let quiet = 0;
+    const awake = window.setInterval(() => { if (ws?.readyState === WebSocket.OPEN) ws.send('still here'); }, AWAKE);
     let attempt = 0;
     let stopped = false;
     let paused = false;
@@ -34,7 +37,7 @@ export function useMatch(id: string) {
 
     const load = async () => {
       try {
-        const res = await fetch(`/api/matches/${id}`);
+        const res = await fetch(`${API}/api/matches/${id}`);
         if (res.status === 404) return setStatus('missing');
         if (!res.ok) throw new Error(String(res.status));
         const snap: Snapshot = await res.json();
@@ -54,7 +57,7 @@ export function useMatch(id: string) {
 
     function connect() {
       if (stopped || paused) return;
-      const socket = new WebSocket(`${location.origin.replace('http', 'ws')}/ws?matchId=${id}&since=${last.current}`);
+      const socket = new WebSocket(`${(API || location.origin).replace(/^http/, 'ws')}/ws?matchId=${id}&since=${last.current}`);
       ws = socket;
       listenForSilence();
       socket.onmessage = (m) => {
@@ -92,6 +95,7 @@ export function useMatch(id: string) {
       stopped = true;
       clearTimeout(timer);
       clearTimeout(quiet);
+      clearInterval(awake);
       removeEventListener('online', wake);
       removeEventListener('offline', offline);
       document.removeEventListener('visibilitychange', visible);
@@ -104,7 +108,7 @@ export function useMatch(id: string) {
   useEffect(() => {
     if (!data?.balls.length || !('caches' in window) || Date.now() - savedAt.current < 5000) return;
     savedAt.current = Date.now();
-    void caches.open('scorecards').then((c) => c.put(`/api/matches/${id}`, Response.json(data))).catch(() => {});
+    void caches.open('scorecards').then((c) => c.put(`${API}/api/matches/${id}`, Response.json(data))).catch(() => {});
   }, [data, id]);
 
   const balls = data?.balls;

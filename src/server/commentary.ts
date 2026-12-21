@@ -51,13 +51,19 @@ Reply with JSON {"line": "..."}: one vivid sentence of at most 22 words describi
 Use only facts in the JSON. Do not add shot placement claims with numbers, speeds, distances, records, milestones, career facts or other players.
 Write runs as they are given. Plain English, no emoji, no hashtags.`;
 
-export async function commentate(b: Ball) {
-  if (!llmEnabled() || !(await isWatched())) return;
+/** Ask the model for a line and check it. Null if there was no usable reply. */
+export async function aiLine(b: Ball) {
   const facts = ballFacts(b);
   const out = await askModel(Line, SYSTEM, facts, 4000);
-  if (!out || !grounded(out.line, facts) || !matchesEvent(out.line, b)) return; // the template line stands
+  return out && { line: out.line, ok: grounded(out.line, facts) && matchesEvent(out.line, b) };
+}
+
+export async function commentate(b: Ball) {
+  if (!llmEnabled() || !(await isWatched())) return;
+  const ai = await aiLine(b);
+  if (!ai?.ok) return; // the template line stands
   await query(
     `update balls set event = event || jsonb_build_object('commentary', $3::text, 'commentaryBy', 'ai') where match_id = $1 and seq = $2`,
-    [b.matchId, b.seq, out.line]);
-  publish(b.matchId, 0, { type: 'commentary', seq: b.seq, text: out.line, by: 'ai' });
+    [b.matchId, b.seq, ai.line]);
+  publish(b.matchId, 0, { type: 'commentary', seq: b.seq, text: ai.line, by: 'ai' });
 }

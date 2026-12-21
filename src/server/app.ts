@@ -47,6 +47,12 @@ export async function buildApp() {
   await app.register(helmet, {
     contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], connectSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", 'data:'], upgradeInsecureRequests: null } },
   });
+  // The site may be served from another address. Any origin may call: we use bearer tokens, never cookies, so there is nothing to forge.
+  app.addHook('onRequest', async (req, reply) => {
+    reply.header('access-control-allow-origin', '*');
+    if (req.method !== 'OPTIONS') return;
+    return reply.headers({ 'access-control-allow-methods': 'GET, POST, DELETE', 'access-control-allow-headers': 'authorization, content-type', 'access-control-max-age': '7200' }).status(204).send();
+  });
   await app.register(compress, { threshold: 1024 });
 
   app.setErrorHandler((e: Error & { statusCode?: number }, _req, reply) => {
@@ -60,6 +66,8 @@ export async function buildApp() {
     if (!user) throw new HttpError(401, 'Log in first');
     return user;
   };
+  /** The host's edge tells us the visitor's address. Render sits behind Cloudflare, which sets its own header and overwrites any fake one. */
+  const visitor = (req: FastifyRequest) => (process.env.RENDER && String(req.headers['cf-connecting-ip'] ?? '')) || req.ip;
   const limit = async (key: string, max: number, windowMs: number, message: string) => {
     if (!(await allow(key, max, windowMs))) throw new HttpError(429, message);
   };
@@ -77,7 +85,7 @@ export async function buildApp() {
 
   app.post('/api/auth/signup', async (req, reply) => {
     const body = parse(Signup, req.body);
-    await limit(`signup:${req.ip}`, 200, 600_000, 'Too many sign-ups from here. Try again later.');
+    await limit(`signup:${visitor(req)}`, 200, 600_000, 'Too many sign-ups from here. Try again later.');
     const session = await signup(body.email, body.password, body.name);
     if (!session) throw new HttpError(409, 'That email already has an account. Log in instead.');
     return reply.status(201).send(session);
@@ -86,8 +94,8 @@ export async function buildApp() {
   app.post('/api/auth/login', async (req) => {
     const body = parse(Login, req.body);
     // Per address too, so one machine cannot walk through many accounts or keep the hasher busy.
-    await limit(`login:${req.ip}`, 100, 60_000, 'Too many attempts. Wait a minute and try again.');
-    await limit(`login:${req.ip}:${body.email}`, 10, 60_000, 'Too many attempts. Wait a minute and try again.');
+    await limit(`login:${visitor(req)}`, 100, 60_000, 'Too many attempts. Wait a minute and try again.');
+    await limit(`login:${visitor(req)}:${body.email}`, 10, 60_000, 'Too many attempts. Wait a minute and try again.');
     const session = await login(body.email, body.password);
     if (!session) throw new HttpError(401, 'Email or password is wrong');
     return session;
@@ -203,7 +211,7 @@ export async function buildApp() {
 
   app.post('/api/enquiries', async (req, reply) => {
     const body = parse(z.object({ email: Email, league: z.string().trim().min(2, 'Tell us the name of your league').max(120) }), req.body);
-    await limit(`enquiry:${req.ip}`, 5, 3_600_000, 'We already have your details. Thank you.');
+    await limit(`enquiry:${visitor(req)}`, 5, 3_600_000, 'We already have your details. Thank you.');
     await query('insert into enquiries (email, league) values ($1, $2)', [body.email, body.league]);
     return reply.status(201).send({ ok: true });
   });

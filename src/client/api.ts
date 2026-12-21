@@ -1,5 +1,8 @@
 import { useSyncExternalStore } from 'react';
 
+/** Where the API lives. Empty when one server hands out both the site and the API. */
+export const API: string = import.meta.env.VITE_API_URL ?? '';
+
 export interface Session { token: string; user: { id: number; name: string; role: string } }
 const KEY = 'gullycast.session';
 const read = (): Session | null => { try { return JSON.parse(localStorage.getItem(KEY) ?? 'null'); } catch { return null; } };
@@ -22,7 +25,7 @@ export class ApiError extends Error {
 export async function api<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(path, {
+    res = await fetch(API + path, {
       method,
       headers: { ...(body !== undefined && { 'content-type': 'application/json' }), ...(session && { authorization: `Bearer ${session.token}` }) },
       body: body === undefined ? undefined : JSON.stringify(body),

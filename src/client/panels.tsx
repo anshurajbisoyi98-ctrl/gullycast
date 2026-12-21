@@ -9,7 +9,7 @@ export function Page({ title, children, extra, className = '' }: { title: string
   return <section className={`page ${className}`} aria-label={title}><header><h2>{title}</h2>{extra}</header>{children}</section>;
 }
 type NeedLogin = (then: () => void) => void;
-const message = (e: unknown) => (e instanceof ApiError ? e.message : 'Something went wrong. Try again.');
+const errorText = (e: unknown) => (e instanceof ApiError ? e.message : 'Something went wrong. Try again.');
 
 interface Mine { cycle: number; innings: number; over: number; bucket: Bucket; points: number | null; overRuns: number | null; status: 'scored' | 'void' | 'pending' }
 
@@ -35,7 +35,7 @@ export function Predict({ match, id, needLogin }: { match: LiveMatch; id: string
     setBusy(true);
     setError('');
     try { await api('POST', `/api/matches/${id}/predictions`, { innings: open.innings, over: open.over, bucket }); await refresh(); }
-    catch (e) { setError(message(e)); }
+    catch (e) { setError(errorText(e)); }
     setBusy(false);
   };
   const newInnings = open.innings !== card.innings.at(-1)?.number || open.cycle !== card.cycle;
@@ -137,23 +137,22 @@ export function Chat({ match, id, needLogin }: { match: LiveMatch; id: string; n
   const session = useSession();
   const [text, setText] = useState('');
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const queue = useRef(Promise.resolve());
   const list = useRef<HTMLOListElement>(null);
   const pinned = useRef(true);
   const chat = match.data?.chat ?? [];
   useEffect(() => { if (pinned.current && list.current) list.current.scrollTop = list.current.scrollHeight; }, [chat.length]);
 
-  const send = async () => {
-    if (!text.trim() || busy) return;
-    if (!signedIn()) return needLogin(() => void send());
-    setBusy(true);
+  // The box empties at once and messages go out in turn, so nobody loses what they type while one is sending.
+  const send = (message = text) => {
+    if (!message.trim()) return;
+    if (!signedIn()) return needLogin(() => send(message));
+    setText('');
     setError('');
-    try {
-      const r = await api<{ message: ChatMessage }>('POST', `/api/matches/${id}/chat`, { text });
-      match.addChat(r.message);
-      setText('');
-    } catch (e) { setError(message(e)); }
-    setBusy(false);
+    queue.current = queue.current.then(async () => {
+      try { match.addChat((await api<{ message: ChatMessage }>('POST', `/api/matches/${id}/chat`, { text: message })).message); }
+      catch (e) { setError(errorText(e)); setText((now) => now || message); }
+    });
   };
   return (
     <Page title="Fan chat" className="chat">
@@ -161,10 +160,10 @@ export function Chat({ match, id, needLogin }: { match: LiveMatch; id: string; n
         {chat.length === 0 && <li className="empty">Quiet in the stands. Say something about that last ball.</li>}
         {chat.map((m) => <li key={m.id} className={m.userId === session?.user.id ? 'me' : ''}><b>{m.name}</b> {m.text}</li>)}
       </ol>
-      <form onSubmit={(e) => { e.preventDefault(); void send(); }}>
+      <form onSubmit={(e) => { e.preventDefault(); send(); }}>
         <label className="sr" htmlFor="chat">Message</label>
         <input id="chat" value={text} maxLength={280} autoComplete="off" placeholder="Say something" enterKeyHint="send" aria-invalid={!!error} aria-describedby="chat-error" onChange={(e) => setText(e.target.value)} />
-        <button disabled={busy}>{busy ? 'Sending' : 'Send'}</button>
+        <button>Send</button>
       </form>
       <p id="chat-error" className="error" role="status">{error}</p>
     </Page>
@@ -191,9 +190,9 @@ export function Ask({ id, needLogin }: { id: string; needLogin: NeedLogin }) {
     try {
       const r = await api<{ answer: string; answered: boolean }>('POST', `/api/matches/${id}/ask`, { question: q });
       setLog((l) => [{ q, a: r.answer, ok: r.answered }, ...l].slice(0, 10));
-      setQuestion('');
+      setQuestion((now) => (now === q ? '' : now));
       if (aloud && 'speechSynthesis' in window) speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(r.answer), { lang: 'en-IN' }));
-    } catch (e) { setError(message(e)); }
+    } catch (e) { setError(errorText(e)); }
     setBusy(false);
   };
   const listen = () => {

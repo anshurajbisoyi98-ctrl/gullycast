@@ -28,13 +28,15 @@ function Freshness({ match }: { match: LiveMatch }) {
 export function Board({ match, heading: Heading = 'h1' }: { match: LiveMatch; heading?: 'h1' | 'h2' }) {
   const { card, lastBall, data, status } = match;
   const inn = card.innings.at(-1);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setSlow(true), 5000); return () => clearTimeout(t); }, []);
 
   if (!data || !inn) {
     return (
       <section className="board" aria-busy={status === 'loading'}>
         {status === 'missing' ? <div className="board-note"><p className="board-team">There’s no match here.</p><a className="button on-board" href="/match/demo">Open the live match</a></div> : status === 'failed'
           ? <div className="board-note" role="alert"><p>We can’t reach the ground. We’ll keep trying.</p><button className="on-board" onClick={() => location.reload()}>Try now</button></div>
-          : <><p className="board-team">Getting the score…</p><div className="total"><Plates value="   " /><Plates value=" " /></div><div className="board-note" /></>}
+          : <><p className="board-team">Getting the score…</p><div className="total"><Plates value="   " /><Plates value=" " /></div><div className="board-note" role="status">{slow && <p>Still trying. If nobody has been here for a while, the server can take a minute to wake up.</p>}</div></>}
       </section>
     );
   }
