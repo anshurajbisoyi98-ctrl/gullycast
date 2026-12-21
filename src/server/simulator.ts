@@ -2,7 +2,7 @@ import type pg from 'pg';
 import { addBall, isLegal, newInnings, openAfter, oversText, runRate, scorecard } from '../shared/scoring.ts';
 import type { Ball, Delivery, Innings, Scorecard } from '../shared/types.ts';
 import { publish } from './bus.ts';
-import { commentate, loadStock, stockLine, templateLine } from './commentary.ts';
+import { commentate, loadStock, stockLine, stockUp, templateLine } from './commentary.ts';
 import { config } from './config.ts';
 import { pool, query, transaction } from './db.ts';
 import { settlePredictions } from './predictions.ts';
@@ -160,6 +160,7 @@ export function startSimulator(matchId: string) {
   let lock: pg.PoolClient | null = null;
   let stopped = false;
   let nextAt = 0;
+  let stockAt = 0;
 
   const elect = async () => {
     const c = await pool.connect();
@@ -167,17 +168,26 @@ export function startSimulator(matchId: string) {
     c.once('error', lost).once('end', lost);
     try {
       const { rows } = await c.query('select pg_try_advisory_lock(7002, hashtext($1)) as ok', [matchId]);
-      if (rows[0].ok) { lock = c; await settlePredictions(matchId); return; }
+      if (rows[0].ok) { lock = c; stockAt = 0; await settlePredictions(matchId); return; }
       c.off('error', lost).off('end', lost).release(); // back to the pool as it came
     } catch (e) { lost(); c.release(e as Error); throw e; }
   };
 
+  /** Every instance reads the stored lines, so any of them can take over the match. Only the one bowling has more written. */
+  const keepStocked = async () => {
+    await loadStock();
+    if (lock) await stockUp();
+  };
+
   const loop = (async () => {
-    await loadStock().catch((e) => console.error('stock:', e.message));
     while (!stopped) {
       try {
         if (!lock) await elect();
-        else if (Date.now() >= nextAt) {
+        if (Date.now() >= stockAt) {
+          stockAt = Date.now() + 600_000;
+          void keepStocked().catch((e) => console.error('stock:', e.message));
+        }
+        if (lock && Date.now() >= nextAt) {
           nextAt = Date.now() + config.tickMs;
           await bowl(matchId, config.tickMs - 400);
         }

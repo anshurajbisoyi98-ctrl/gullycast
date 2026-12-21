@@ -122,9 +122,29 @@ export async function restock(b: Ball): Promise<boolean> {
     return true;
   } finally { stocking = false; }
 }
+/** A ball of the given kind, to write and check lines with before one has been bowled. */
+function sampleBall(kind: string): Ball {
+  const [batter, bowler, fielder] = ['Arnav Kelkar', 'Harish Thangavel', 'Naveen Pillai'];
+  const extraType = kind in EXTRAS ? (kind as Ball['extraType']) : null;
+  const wicket = /^\d$/.test(kind) || extraType ? null : { kind, player: batter, ...(kind !== 'bowled' && kind !== 'lbw' && { fielder }) } as Ball['wicket'];
+  const runsBat = Number(kind) || 0, extras = extraType ? 1 : 0;
+  return {
+    type: 'ball', matchId: '', seq: 0, cycle: 1, innings: 1, over: 1, ball: 1, battingTeam: 'Bandra Breakers', bowlingTeam: 'Chepauk Chargers',
+    batter, nonStriker: 'Rohit Bapat', bowler, runs: runsBat + extras, runsBat, extras, extraType, wicket, legal: extraType !== 'wide' && extraType !== 'noball', freeHit: false,
+    score: { runs: 0, wickets: 0, overs: '0.1', runRate: 0, target: null }, ts: 0, commentary: '', commentaryBy: 'template',
+  };
+}
+const EXTRAS = { wide: 1, noball: 1, bye: 1, legbye: 1 };
+
+/** Gets lines for every kind of ball before it is needed, watched or not: about 15 calls, once. A kind that fails is tried again next time. */
+export async function stockUp() {
+  if (!llmEnabled()) return;
+  for (const kind of Object.keys(KINDS)) if (!stock.has(kind)) await restock(sampleBall(kind));
+}
+
 /** Lines written earlier, by this instance or another, so a restart does not start from nothing. */
 export async function loadStock() {
-  for (const { key, value } of await query<{ key: string; value: string[] }>(`select key, value from settings where key like 'lines:%'`)) stock.set(key.slice(6), { lines: value, used: 0 });
+  for (const { key, value } of await query<{ key: string; value: string[] }>(`select key, value from settings where key like 'lines:%'`)) if (!stock.has(key.slice(6))) stock.set(key.slice(6), { lines: value, used: 0 });
 }
 
 /** After the ball is out: keep the stock fresh, and give wickets, fours and sixes a line of their own. */
