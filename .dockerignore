@@ -1,0 +1,10 @@
+node_modules
+dist
+.git
+.venv
+.local
+.claude
+.env
+test-results
+playwright-report
+docs
