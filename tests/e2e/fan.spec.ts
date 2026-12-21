@@ -182,11 +182,12 @@ for (const path of ['/', '/match/demo']) {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto(path);
     await live(page);
+    // A six or a wicket recolours the board; colours are judged settled, never halfway through that fade.
+    await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; }' });
     for (const width of [320, 412, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       for (const screen of path === '/' ? [''] : width < 1180 ? ['Chat', 'Scorecard', 'Analysis', 'Home'] : ['Scorecard', 'Analysis', 'Ball by ball']) {
         if (screen) await page.getByRole('navigation').getByRole('button', { name: screen }).click();
-        await page.waitForTimeout(300); // the small score fades in over the viewer count
         expect((await new AxeBuilder({ page }).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' ')}`), `${screen} ${width}`).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${screen} ${width}`).toBeLessThanOrEqual(0);
       }

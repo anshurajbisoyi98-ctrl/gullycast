@@ -7,14 +7,19 @@ import type { LiveMatch } from './useMatch.ts';
 
 const last = (name: string) => name.split(' ').at(-1)!;
 
-/** Asked for once per match: past matches only change when this one ends. */
+/** Asked for once per match, since past matches only change when this one ends. A lost request is tried again. */
 export function useHistory(id: string, cycle: number | undefined) {
   const [past, setPast] = useState<History | null>(null);
   useEffect(() => {
     if (cycle === undefined) return;
-    let gone = false;
-    api<History>('GET', `/api/matches/${id}/history`).then((h) => { if (!gone && Object.values(h.players).every((p) => p.figures)) setPast(h); /* a server still on the last version sends no figures */ }, () => { /* offline: the live match still works */ });
-    return () => { gone = true; };
+    let timer: ReturnType<typeof setTimeout> | undefined, gone = false;
+    const ask = (wait: number) => api<History>('GET', `/api/matches/${id}/history`).then((h) => {
+      // During an update, a server still on the last version leaves out the figures.
+      if (!Object.values(h.players).every((p) => p.figures)) throw new Error('old answer');
+      if (!gone) setPast(h);
+    }).catch(() => { if (!gone) timer = setTimeout(ask, wait, Math.min(wait * 2, 60_000)); });
+    void ask(3000);
+    return () => { gone = true; clearTimeout(timer); };
   }, [id, cycle]);
   return past;
 }

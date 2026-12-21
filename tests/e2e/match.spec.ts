@@ -153,6 +153,14 @@ test('filters, over rows, where the runs came from and form all match the balls'
   await expect(page.locator('.meetings b')).toHaveText(past.recent.map((r) => r.result));
 });
 
+test('previous matches still arrive when the first request is lost', async ({ page }) => {
+  let asked = 0;
+  await page.route('**/history', (route) => (++asked === 1 ? route.abort() : route.continue()));
+  await page.goto('/match/demo');
+  await expect(page.locator('.lately b').first()).toBeVisible({ timeout: 10_000 });
+  expect(asked).toBe(2);
+});
+
 test('a wicket and the worm can be shared as a picture', async ({ page, request }) => {
   let last = (await bowl(request)).at(-1)!;
   while (!last.wicket) [last] = await bowl(request);
