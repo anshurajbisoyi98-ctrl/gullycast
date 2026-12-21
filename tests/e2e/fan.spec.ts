@@ -10,7 +10,7 @@ const join = async (page: Page, name: string) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Sign up' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
 };
-const live = (page: Page) => expect(page.getByText(/^Live, updated/)).toBeVisible();
+const live = (page: Page) => expect(page.getByText(/^Live, updated/)).toBeVisible({ timeout: 15_000 }); // GitHub has no GPU, and draws the ball slowly
 
 test('a tap on a prediction leads through sign-up and still counts', async ({ page }) => {
   await page.goto('/match/demo');
