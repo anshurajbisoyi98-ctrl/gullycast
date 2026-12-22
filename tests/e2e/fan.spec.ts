@@ -210,7 +210,7 @@ test('after scrolling, the small score, the log out button and the tab marker st
       await new Promise(requestAnimationFrame);
       await new Promise(requestAnimationFrame);
       if (document.querySelector('.mini[data-shown]')) overlap = Math.max(overlap, box('.mini').right - box('.bar button').left);
-      drift = Math.max(drift, Math.abs(box('.thumb').top - box('.tabs [aria-current]').top));
+      drift = Math.max(drift, Math.abs(box('.thumb').top - box('.tabs [aria-current]').top - 4)); // the pill sits 4px into its tab
     }
     return { overlap: Math.round(overlap), drift: Math.round(drift) };
   });

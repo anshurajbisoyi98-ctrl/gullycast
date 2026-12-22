@@ -356,6 +356,10 @@ test('on a phone the score is on the first screen, and nothing hides under the b
     await page.goto('/match/demo');
     await expect(page.locator('.board[data-side]')).toBeVisible();
     const bar = (await page.locator('.tabs').boundingBox())!;
+    // every tab is the same size, and the active one is marked by a small pill, not a bigger box
+    const sizes = await page.locator('.tabs button').evaluateAll((bs) => bs.map((x) => `${Math.round(x.getBoundingClientRect().height)}x${Math.round(x.getBoundingClientRect().width)}`));
+    expect(new Set(sizes).size).toBe(1);
+    expect((await page.locator('.tabs .thumb').boundingBox())!.height).toBeLessThan((await page.locator('.tabs button').first().boundingBox())!.height / 2 + 10);
     for (const part of ['.board .total', '.board .figures']) {
       const box = (await page.locator(part).boundingBox())!;
       expect(box.y + box.height, `${part} at ${width}px`).toBeLessThanOrEqual(bar.y);
