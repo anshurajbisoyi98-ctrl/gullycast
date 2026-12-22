@@ -276,7 +276,7 @@ h4 { margin: 14px 0 6px; font-size: 1rem; font-weight: 600; }
 @media (max-width: 1179px) {
   .match:not([data-tab='Home']) > :is(.score, .win, .sides, .backing, .call-over, .ask-match, .extras, .fresh.live), .match:not([data-tab='Chat']) > .room { display: none; }
   .match[data-tab='Chat'] { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
-  .room { height: calc(100dvh - 152px - env(safe-area-inset-bottom)); min-height: 250px; }
+  .room { height: calc(100dvh - 142px - env(safe-area-inset-bottom)); min-height: 250px; }
 }
 /* Offline or reconnecting: that note stays on every phone screen, without the team buttons around it. */
 @media (max-width: 1179px) {
@@ -593,3 +593,30 @@ footer { padding: 28px 20px 44px; color: var(--soft); font-size: .9375rem; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-property: opacity, color, background-color !important; transition-duration: .15s !important; } button, .board { transition: none !important; } }
 @media (prefers-reduced-transparency: reduce) { .bar, .tabs { backdrop-filter: none; background: var(--ground); } }
 @media (prefers-contrast: more) { :root { --soft: var(--ink); --line: var(--ink); } }
+
+/* The fan room on a phone: no card around it, the title, count and Rooms button on two short lines,
+   and slimmer controls, so most of the screen is messages. */
+@media (max-width: 1179px) {
+  .room { border: 0; border-radius: 0; background: none; }
+  .match .room .chat { display: grid; grid-template: 'title seat' auto 'place seat' auto 'win win' minmax(0, 1fr) 'quick quick' auto 'form form' auto 'err err' auto / minmax(0, 1fr) auto; column-gap: 12px; padding: 0 2px; }
+  .room .chat > header { display: contents; }
+  .room .chat > header > h2 { grid-area: title; align-self: end; }
+  .room .chat .seat { grid-area: seat; align-self: center; }
+  .chat .place { grid-area: place; margin: 2px 0 10px; padding: 0; box-shadow: none; color: var(--soft); font-size: .875rem; }
+  .chat-window { grid-area: win; margin: 0 -14px; padding: 0 14px; }
+  .chat-window ol { padding-top: 12px; }
+  .chat-window li:is(.moment, .message) { padding-bottom: 14px; }
+  .quick { grid-area: quick; margin: 0 -14px 8px; padding: 10px 14px 0; }
+  .quick button.pill { min-height: 40px; padding: 8px 14px 5px; }
+  .room .chat form { grid-area: form; }
+  .room .chat form input { min-height: 40px; }
+  .room .chat form button.round { width: 40px; min-height: 40px; }
+  #chat-error { grid-area: err; }
+  .cheers { gap: 6px; padding: 8px 2px 2px; }
+  .cheers button { flex-direction: row; gap: 4px; min-height: 44px; padding: 4px 2px 2px; border-radius: 99px; }
+  .cheers button span { font-size: 1.125rem; }
+  .cheers small { font-size: .8125rem; }
+  /* Too narrow for the emoji and a big count side by side: put the count under it. */
+  .cheers { container-type: inline-size; }
+  @container (max-width: 360px) { .cheers button { flex-direction: column; gap: 0; min-height: 50px; border-radius: 14px; } }
+}
