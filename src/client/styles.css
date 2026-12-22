@@ -80,7 +80,8 @@ label small { font-weight: 400; }
 .roll { display: inline-flex; line-height: 1; }
 .digit { display: block; height: .8em; overflow: visible clip; }
 .reel { display: block; transition: translate .7s linear(0, .009, .037 2.2%, .149 4.9%, .621 13.6%, .797 18%, .912 22.8%, .972 28%, 1.002 35%, 1.009 43%, 1.001 62%, 1); }
-.reel i { display: block; height: 1.2em; /* taller than the window, so the next digit never shows */ line-height: .68; text-align: center; }
+.reel::before { content: '0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9'; display: block; white-space: pre; text-align: center; /* each line taller than the window, so the next digit never shows */ line-height: 1.2em; position: relative; top: -.26em; }
+.mark::before { content: attr(data-c); }
 .mark { line-height: .68; height: .8em; }
 .total, .now { display: flex; line-height: 1; }
 
@@ -469,9 +470,19 @@ button.ghost .icon { width: 19px; height: 19px; margin-top: -2px; }
   .night .bar { gap: 10px; }
   .night .brand > span, .bar button.ghost > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .bar button.ghost { width: 44px; padding: 0; border-radius: 50%; }
-  .sides-pick button, .sides-pick button[data-side='a'] { flex-direction: column; text-align: center; gap: 6px; padding: 10px 4px 8px; }
-  .sides-pick .who b { font-size: 1.0625rem; overflow-wrap: normal; }
-  .sides-pick .vs { font-size: .875rem; }
+  /* The teams in one short row, so the score card starts high on the first screen */
+  .match .sides { padding: 10px 12px 10px; }
+  .sides-pick { gap: 4px; }
+  .sides-pick button { gap: 8px; min-height: 52px; padding: 4px; }
+  .crest { width: 34px; height: 38px; }
+  .crest text { font-size: 16px; }
+  .sides-pick .who b { font-size: 1rem; line-height: 1.15; overflow-wrap: normal; }
+  .sides-pick .who span { font-size: .8125rem; }
+  .sides-pick .vs { font-size: .8125rem; }
+  .sides .fresh { margin-top: 6px; font-size: .875rem; }
+  .backing { padding: 6px 14px 4px; font-size: .875rem; }
+  .figures { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 8px; }
+  .figures dt { font-size: .75rem; letter-spacing: .04em; }
 }
 /* Signing in: a sheet from the bottom on a phone, a card in the middle on a desk */
 dialog { width: 100%; max-width: 100%; margin: auto 0 0; border: 0; border-radius: 28px 28px 0 0; padding: 8px 20px max(20px, env(safe-area-inset-bottom)); color: var(--ink); background: light-dark(#fff, #211f30); overscroll-behavior: contain; translate: 0 100%; transition: translate .26s cubic-bezier(.4, 0, .9, .5), opacity .2s, scale .26s, overlay .26s allow-discrete, display .26s allow-discrete; }

@@ -336,3 +336,35 @@ test('when the browser asks quietly, the fan is told where to look', async ({ br
   await page.getByRole('button', { name: 'Alert me on wickets' }).click();
   await expect(page.getByText(/tap the bell in the address bar/)).toBeVisible();
 });
+
+test('the rolling score reads once: its reel digits are drawn, not written in the page', async ({ page, request }) => {
+  await bowl(request, 3);
+  await page.goto('/match/demo');
+  await expect(page.locator('.board .total .roll')).toBeVisible();
+  const text = await page.locator('body').innerText();
+  expect(text).not.toMatch(/0\s*1\s*2\s*3\s*4\s*5\s*6\s*7\s*8\s*9/);
+  // the number is still said once, in words, for screen readers
+  await expect(page.locator('.board')).toContainText(/\d+ for \d+/);
+});
+
+test('on a phone the teams fit above the bar, and nothing hides under it at the bottom', async ({ page, request }) => {
+  await bowl(request, 3);
+  for (const [width, height] of [[320, 568], [360, 640], [384, 672]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/match/demo');
+    await expect(page.locator('.board[data-side]')).toBeVisible();
+    const bar = (await page.locator('.tabs').boundingBox())!;
+    for (const name of ['Bandra Breakers', 'Chepauk Chargers']) {
+      const box = (await page.locator('.sides-pick').getByText(name, { exact: true }).boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
+    }
+    for (const name of ['Home', 'Chat', 'Scorecard', 'Analysis']) {
+      await tab(page, name);
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      const last = await page.evaluate(() => Math.max(...[...document.querySelectorAll('main *')]
+        .filter((e) => !e.children.length && e.textContent!.trim() && (e as HTMLElement).offsetParent && !e.closest('.tabs,.sr,[aria-hidden=true]'))
+        .map((e) => e.getBoundingClientRect().bottom)));
+      expect(last, `${name} at ${width}px`).toBeLessThanOrEqual(bar.y + 1);
+    }
+  }
+});

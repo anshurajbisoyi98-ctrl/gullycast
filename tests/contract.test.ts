@@ -367,7 +367,8 @@ describe('AI', () => {
     expect(f.events.filter((e) => e.type === 'commentary')).toHaveLength(0);
     expect(seen.map((x) => x.commentary).join()).not.toMatch(/99|mid-wicket|Bradman/);
     const fan = await newFan(a.url);
-    expect(JSON.stringify(await ask('who is the leading run getter then', fan.token))).not.toContain('500');
+    // only the words: the reply also carries the ball count and a seal, which can contain 500 by chance
+    expect((await ask('who is the leading run getter then', fan.token)).answer).not.toContain('500');
     f.close();
   });
 
