@@ -56,7 +56,7 @@ export function Board({ match, heading: Heading = 'h1', fresh = true, past }: { 
         {inn.target && <div><dt>Target</dt><dd>{inn.target}</dd></div>}
         {needed !== null && <div><dt>Needed</dt><dd><Roll value={needed.toFixed(2)} /></dd></div>}
       </dl>
-      <p className="chase">{card.result ?? (need !== null ? `Need ${need} from ${ballsLeft} balls` : `${inn.bowlingTeam} bowling, innings ${inn.number}`)}</p>
+      <p className="chase" data-need={need !== null || undefined}>{card.result ?? (need !== null ? `Need ${need} from ${ballsLeft} balls` : `${inn.bowlingTeam} bowling, innings ${inn.number}`)}</p>
       <p className="badges" role="status">{inn.freeHitNext && !inn.complete && <b>Free hit</b>}{hatTrick && <b>Hat-trick ball</b>}</p>
       <ul className="crease" aria-label="Batting">
         {[inn.striker, inn.nonStriker].map((n, i) => {
