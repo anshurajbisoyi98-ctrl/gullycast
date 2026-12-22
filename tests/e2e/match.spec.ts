@@ -351,7 +351,7 @@ test('on a phone the score is on the first screen, and nothing hides under the b
   await bowl(request, 3);
   // the page itself is never kept, so nobody is left looking at an old release
   expect((await request.get('/match/demo')).headers()['cache-control']).toBe('no-cache');
-  for (const [width, height] of [[320, 568], [360, 640], [384, 672]]) {
+  for (const [width, height] of [[320, 568], [360, 640], [384, 672], [740, 300], [667, 320]]) { // the last two: a phone on its side
     await page.setViewportSize({ width, height });
     await page.goto('/match/demo');
     await expect(page.locator('.board[data-side]')).toBeVisible();
@@ -359,7 +359,7 @@ test('on a phone the score is on the first screen, and nothing hides under the b
     // every tab is the same size, and the active one is marked by a small pill, not a bigger box
     const sizes = await page.locator('.tabs button').evaluateAll((bs) => bs.map((x) => `${Math.round(x.getBoundingClientRect().height)}x${Math.round(x.getBoundingClientRect().width)}`));
     expect(new Set(sizes).size).toBe(1);
-    expect((await page.locator('.tabs .thumb').boundingBox())!.height).toBeLessThan((await page.locator('.tabs button').first().boundingBox())!.height / 2 + 10);
+    if (height > 480) expect((await page.locator('.tabs .thumb').boundingBox())!.height).toBeLessThan((await page.locator('.tabs button').first().boundingBox())!.height / 2 + 10);
     for (const part of ['.board .total', '.board .figures']) {
       const box = (await page.locator(part).boundingBox())!;
       expect(box.y + box.height, `${part} at ${width}px`).toBeLessThanOrEqual(bar.y);
