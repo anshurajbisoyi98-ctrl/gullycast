@@ -51,6 +51,15 @@ function Announcer({ match }: { match: LiveMatch }) {
   return <p className="sr" aria-live="polite">{text}</p>;
 }
 
+/** On a phone, Call the over and Ask sit below the score: these take a fan straight there. */
+const jump = (section: string, field?: string) => {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.querySelector(section)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  const to = document.querySelector<HTMLElement>(field ?? `${section} h2`);
+  if (to && !field) to.tabIndex = -1;
+  to?.focus({ preventScroll: true });
+};
+
 export function Match({ id }: { id: string }) {
   const match = useMatch(id);
   const record = useHistory(id, match.lastBall?.cycle);
@@ -83,6 +92,10 @@ export function Match({ id }: { id: string }) {
       <main className="match" data-tab={on}>
         <h1 className="sr">{match.data ? `${match.data.match.teamA} v ${match.data.match.teamB}, live` : 'Live match'}</h1>
         <Sides match={match}><Freshness match={match} /></Sides>
+        <nav className="jump" aria-label="Jump to">
+          <button className="pill" onClick={() => jump('.call-over')}>Call the over</button>
+          <button className="pill" onClick={() => jump('.ask-match', '#ask')}>Ask the match</button>
+        </nav>
         <div className="score"><Board match={match} fresh={false} heading="h2" past={record} /><span ref={board} className="gone-past" /></div>
         <WinChance match={match} />
         <div className="call-over"><Predict match={match} id={id} needLogin={needLogin} onLeaders={() => { setPart('Leaders'); show('Analysis'); }} /></div>

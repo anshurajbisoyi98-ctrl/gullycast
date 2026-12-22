@@ -368,3 +368,17 @@ test('on a phone the teams fit above the bar, and nothing hides under it at the 
     }
   }
 });
+
+test('on a phone the jump buttons take a fan straight to Call the over and Ask', async ({ page, request }) => {
+  await bowl(request, 3);
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto('/match/demo');
+  const jump = page.getByRole('navigation', { name: 'Jump to' });
+  await jump.getByRole('button', { name: 'Ask the match' }).click();
+  await expect(page.locator('#ask')).toBeFocused();
+  await expect(page.locator('#ask')).toBeInViewport();
+  await jump.getByRole('button', { name: 'Call the over' }).click();
+  await expect(page.locator('.call-over h2')).toBeInViewport();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(jump).toBeHidden(); // on a wide screen both are already in view
+});

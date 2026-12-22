@@ -631,3 +631,11 @@ footer { padding: 28px 20px 44px; color: var(--soft); font-size: .9375rem; }
   .cheers { container-type: inline-size; }
   @container (max-width: 360px) { .cheers button { flex-direction: column; gap: 0; min-height: 50px; border-radius: 14px; } }
 }
+
+/* Jump buttons to Call the over and Ask: only on screens where those sit below the score */
+.jump { display: none; }
+@media (max-width: 1179px) {
+  .match[data-tab='Home'] > .jump { display: flex; gap: 8px; margin: -4px 0 0; }
+  .jump button.pill { flex: 1; min-height: 40px; padding: 8px 12px 5px; }
+  .call-over, .ask-match { scroll-margin-top: 72px; }
+}
