@@ -7,3 +7,8 @@
 		fail_duration 10s
 	}
 }
+
+# An earlier address of the site, if there is one, sends visitors to the current one.
+{$OLD_SITE:localhost} {
+	redir https://{$SITE}{uri} permanent
+}

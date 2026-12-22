@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/anshurajbisoyi98-ctrl/gullycast/actions/workflows/ci.yml/badge.svg)](https://github.com/anshurajbisoyi98-ctrl/gullycast/actions/workflows/ci.yml)
 
-**Live: [gullycast.16-178-76-147.sslip.io](https://gullycast.16-178-76-147.sslip.io)**
+**Live: [gullycast.doorsteproas.dev](https://gullycast.doorsteproas.dev)**
 
 A live cricket match centre. Every ball appears the moment it is bowled, the ones you missed come back when your network does, and answers about the match are counted, never guessed. The demo match never stops.
 

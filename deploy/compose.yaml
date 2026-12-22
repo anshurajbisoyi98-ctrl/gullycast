@@ -24,7 +24,7 @@ services:
   caddy:
     image: caddy:2-alpine
     ports: ['80:80', '443:443', '443:443/udp']
-    environment: { SITE: '${SITE}' }
+    environment: { SITE: '${SITE}', OLD_SITE: '${OLD_SITE:-localhost}' }
     volumes: ['./Caddyfile:/etc/caddy/Caddyfile:ro', 'caddy:/data']
     restart: unless-stopped
     logging: *logs

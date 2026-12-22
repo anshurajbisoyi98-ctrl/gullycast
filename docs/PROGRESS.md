@@ -12,6 +12,6 @@
 | Previous matches by player, next match, phases, stands, milestones, fielding | Checked against the scorecard over 40 simulated matches, and in Chromium at phone and computer sizes |
 | Boundary bursts, filters, pictures to share | Tested in Chromium at phone and computer sizes |
 | Fan rooms | Tested with two server copies, including two fans racing for the last seat and a server crash, and with 3,000 connected test fans on one laptop |
-| Live site | https://gullycast.16-178-76-147.sslip.io, on AWS in Sydney. The 50-fan test passes: see [DEPLOY.md](DEPLOY.md) |
+| Live site | https://gullycast.doorsteproas.dev, on AWS in Sydney (the first sslip.io address redirects there). The 50-fan test passes: see [DEPLOY.md](DEPLOY.md) |
 
 **Next:** try voice and alerts on an iPhone.
