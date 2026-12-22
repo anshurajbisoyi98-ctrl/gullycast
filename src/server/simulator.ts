@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import { outcomesFor, winChance } from '../shared/chance.ts';
+import { attacks, outcomesFor, winChance } from '../shared/chance.ts';
 import { addBall, battingOrder, isLegal, newInnings, openAfter, oversText, runRate, scorecard } from '../shared/scoring.ts';
 import type { Ball, Delivery, Innings, Scorecard } from '../shared/types.ts';
 import { publish } from './bus.ts';
@@ -16,7 +16,7 @@ const pick = <T>(xs: T[], rng: Rng) => xs[Math.floor(rng() * xs.length)];
 
 export function randomDelivery(inn: Innings, striker: string, nonStriker: string, rng: Rng): Delivery {
   let r = rng();
-  const outcome = outcomesFor(inn.wickets, 120 - inn.legalBalls).find(([p]) => (r -= p) < 0)?.[1];
+  const outcome = outcomesFor(inn.wickets, 120 - inn.legalBalls, attacks(inn)).find(([p]) => (r -= p) < 0)?.[1];
   if (outcome) return { runsBat: 0, extras: 0, extraType: null, wicket: null, ...outcome };
   const field = SQUADS[inn.bowlingTeam];
   const k = rng();

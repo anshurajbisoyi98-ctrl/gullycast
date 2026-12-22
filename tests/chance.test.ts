@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { winChance } from '../src/shared/chance.ts';
+import { attacks, winChance } from '../src/shared/chance.ts';
 import { addBall } from '../src/shared/scoring.ts';
 import type { Ball, Scorecard } from '../src/shared/types.ts';
 import { nextBall } from '../src/server/simulator.ts';
@@ -15,7 +15,15 @@ test('a finished chase is certain, and level scores count as half', () => {
 
 test('one run from one ball is worked out by hand', () => {
   // Any run wins, a dot or a wicket ties. Extras that are not legal add a run, so they win too.
-  expect(chase(149, 5, 119, 150)).toBeCloseTo(1 - (0.33 + 0.071) / 2, 5); // five down and the last over: the tail swinging
+  // Five down in the last over, the tail swings: dots 0.335, wickets 0.066. Attacking would be worse (0.315 and 0.131), so they do not.
+  expect(chase(149, 5, 119, 150)).toBeCloseTo(1 - (0.335 + 0.066) / 2, 5);
+});
+
+test('a side that is behind with wickets in hand attacks, and that keeps a hard chase alive', () => {
+  const hard = { runs: 39, wickets: 0, legalBalls: 47, target: 186 };
+  expect(attacks(hard)).toBe(true);
+  expect(winChance(hard)).toBeGreaterThan(0.05);
+  expect(attacks({ runs: 63, wickets: 2, legalBalls: 50, target: 126 })).toBe(false); // well ahead: no need to take risks
 });
 
 test('runs help, wickets and dot balls hurt', () => {
