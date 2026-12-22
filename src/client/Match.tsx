@@ -91,13 +91,14 @@ export function Match({ id }: { id: string }) {
       </header>
       <main className="match" data-tab={on}>
         <h1 className="sr">{match.data ? `${match.data.match.teamA} v ${match.data.match.teamB}, live` : 'Live match'}</h1>
-        <Sides match={match}><Freshness match={match} /></Sides>
         <nav className="jump" aria-label="Jump to">
           <button className="pill" onClick={() => jump('.call-over')}>Call the over</button>
           <button className="pill" onClick={() => jump('.ask-match', '#ask')}>Ask the match</button>
         </nav>
         <div className="score"><Board match={match} fresh={false} heading="h2" past={record} /><span ref={board} className="gone-past" /></div>
         <WinChance match={match} />
+        {/* The score comes first on a phone; backing a team is the next thing down */}
+        <Sides match={match}><Freshness match={match} /></Sides>
         <div className="call-over"><Predict match={match} id={id} needLogin={needLogin} onLeaders={() => { setPart('Leaders'); show('Analysis'); }} /></div>
         <div className="ask-match"><Ask id={id} needLogin={needLogin} /></div>
         <div className="middle">

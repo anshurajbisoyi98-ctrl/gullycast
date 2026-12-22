@@ -347,16 +347,18 @@ test('the rolling score reads once: its reel digits are drawn, not written in th
   await expect(page.locator('.board')).toContainText(/\d+ for \d+/);
 });
 
-test('on a phone the teams fit above the bar, and nothing hides under it at the bottom', async ({ page, request }) => {
+test('on a phone the score is on the first screen, and nothing hides under the bar at the bottom', async ({ page, request }) => {
   await bowl(request, 3);
+  // the page itself is never kept, so nobody is left looking at an old release
+  expect((await request.get('/match/demo')).headers()['cache-control']).toBe('no-cache');
   for (const [width, height] of [[320, 568], [360, 640], [384, 672]]) {
     await page.setViewportSize({ width, height });
     await page.goto('/match/demo');
     await expect(page.locator('.board[data-side]')).toBeVisible();
     const bar = (await page.locator('.tabs').boundingBox())!;
-    for (const name of ['Bandra Breakers', 'Chepauk Chargers']) {
-      const box = (await page.locator('.sides-pick').getByText(name, { exact: true }).boundingBox())!;
-      expect(box.y + box.height).toBeLessThanOrEqual(bar.y);
+    for (const part of ['.board .total', '.board .figures']) {
+      const box = (await page.locator(part).boundingBox())!;
+      expect(box.y + box.height, `${part} at ${width}px`).toBeLessThanOrEqual(bar.y);
     }
     for (const name of ['Home', 'Chat', 'Scorecard', 'Analysis']) {
       await tab(page, name);

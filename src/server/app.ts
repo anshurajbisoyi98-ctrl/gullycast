@@ -252,7 +252,7 @@ export async function buildApp() {
     });
   }
   app.setNotFoundHandler((req, reply: FastifyReply) => {
-    if (existsSync(dist) && req.method === 'GET' && /^\/(match\/[\w-]+)?\/?(\?.*)?$/.test(req.url)) return reply.sendFile('index.html');
+    if (existsSync(dist) && req.method === 'GET' && /^\/(match\/[\w-]+)?\/?(\?.*)?$/.test(req.url)) return reply.header('cache-control', 'no-cache').sendFile('index.html');
     return reply.status(404).send({ error: 'Not found' });
   });
   return app;
