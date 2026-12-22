@@ -1,16 +1,34 @@
 import type { Ball, Delivery } from './types.ts';
 import { FORMAT } from './scoring.ts';
 
-/** How often each thing happens off one ball in the demo. Whatever is left over is a wicket. */
-export const OUTCOMES: [number, Partial<Delivery>][] = [
-  [0.33, {}], [0.36, { runsBat: 1 }], [0.07, { runsBat: 2 }], [0.005, { runsBat: 3 }],
-  [0.11, { runsBat: 4 }], [0.055, { runsBat: 6 }],
+const EXTRAS: [number, Partial<Delivery>][] = [
   [0.03, { extras: 1, extraType: 'wide' }], [0.002, { extras: 5, extraType: 'wide' }],
   [0.004, { extras: 1, extraType: 'noball' }], [0.002, { runsBat: 4, extras: 1, extraType: 'noball' }],
   [0.012, { extras: 1, extraType: 'legbye' }], [0.004, { extras: 1, extraType: 'bye' }],
 ];
-const STEPS = OUTCOMES.map(([p, d]) => ({ p, runs: (d.runsBat ?? 0) + (d.extras ?? 0), legal: d.extraType !== 'wide' && d.extraType !== 'noball' }));
-const WICKET = 1 - STEPS.reduce((t, s) => t + s.p, 0);
+/**
+ * How often each thing happens off one ball in the demo. Whatever is left over is a wicket.
+ * The top order loses one about every 20 balls. Once five are down the tail scores slower and gets out faster,
+ * which is what makes real chases collapse. Together that is a T20 of about 160 runs and 6 wickets an innings.
+ */
+export const OUTCOMES: [number, Partial<Delivery>][] = [
+  [0.32, {}], [0.326, { runsBat: 1 }], [0.07, { runsBat: 2 }], [0.005, { runsBat: 3 }],
+  [0.12, { runsBat: 4 }], [0.055, { runsBat: 6 }], ...EXTRAS,
+];
+const TAIL: [number, Partial<Delivery>][] = [
+  [0.35, {}], [0.33, { runsBat: 1 }], [0.065, { runsBat: 2 }], [0.005, { runsBat: 3 }],
+  [0.095, { runsBat: 4 }], [0.04, { runsBat: 6 }], ...EXTRAS,
+];
+/** In the last five overs everyone swings: more fours and sixes, fewer singles, and more wickets. */
+const swing = (o: typeof OUTCOMES): typeof OUTCOMES => o.map(([p, d]) => [p + ({ 0: -0.02, 1: -0.05, 4: 0.02, 6: 0.04 }[d.extraType ? -1 : (d.runsBat ?? 0)] ?? 0), d]);
+const LATE = swing(OUTCOMES), LATE_TAIL = swing(TAIL);
+/** The odds for the next ball, given how many wickets have fallen and how many legal balls are left. */
+export const outcomesFor = (fallen: number, ballsLeft = 120) => (ballsLeft <= 30 ? (fallen >= 5 ? LATE_TAIL : LATE) : fallen >= 5 ? TAIL : OUTCOMES);
+const stepsOf = (o: typeof OUTCOMES) => {
+  const steps = o.map(([p, d]) => ({ p, runs: (d.runsBat ?? 0) + (d.extras ?? 0), legal: d.extraType !== 'wide' && d.extraType !== 'noball' }));
+  return { steps, wicket: 1 - steps.reduce((t, s) => t + s.p, 0) };
+};
+const ODDS = [OUTCOMES, TAIL, LATE, LATE_TAIL].map(stepsOf);
 
 const BALLS = FORMAT.overs * 6;
 const W = FORMAT.wickets;
@@ -27,8 +45,9 @@ function solve(over: (runs: number) => number, stop: number): Float32Array {
     if (r >= stop) v[at(b, w, r)] = 1;
     else if (b === 0 || w === 0) v[at(b, w, r)] = over(r);
     else {
-      let sum = WICKET * v[at(b - 1, w - 1, r)];
-      for (const s of STEPS) sum += s.p * (r === MAX && !s.legal ? 1 : v[at(s.legal ? b - 1 : b, w, Math.min(MAX, r + s.runs))]);
+      const { steps, wicket } = ODDS[(W - w >= 5 ? 1 : 0) + (b <= 30 ? 2 : 0)];
+      let sum = wicket * v[at(b - 1, w - 1, r)];
+      for (const s of steps) sum += s.p * (r === MAX && !s.legal ? 1 : v[at(s.legal ? b - 1 : b, w, Math.min(MAX, r + s.runs))]);
       v[at(b, w, r)] = sum;
     }
   }

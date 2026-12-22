@@ -43,7 +43,7 @@ The score is for everyone; talk is not. Fans sit in rooms of up to 1,000 (`ROOM_
 
 ## Win chance
 
-[`src/shared/chance.ts`](src/shared/chance.ts) works backwards from the end of the innings through every combination of balls left, wickets left and runs, using the same odds the demo bowls with. So it is exact for the demo match. A real match would need odds measured from real matches. A test plays out matches and checks that a 70% chance wins about 70% of the time.
+[`src/shared/chance.ts`](src/shared/chance.ts) works backwards from the end of the innings through every combination of balls left, wickets left and runs, using the same odds the demo bowls with. So it is exact for the demo match. Those odds are set to play like a T20: the top order loses a wicket about every 20 balls, the tail scores slower and gets out faster once five are down, and everyone swings harder in the last five overs. That gives about 160 runs and 6 wickets an innings, with chases won a little under half the time, so the chance swings the way a fan expects. A real match would need odds measured from real matches. A test plays out matches and checks that a 70% chance wins about 70% of the time.
 
 ## Numbers from the balls
 

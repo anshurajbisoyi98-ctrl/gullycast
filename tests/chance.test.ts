@@ -15,7 +15,7 @@ test('a finished chase is certain, and level scores count as half', () => {
 
 test('one run from one ball is worked out by hand', () => {
   // Any run wins, a dot or a wicket ties. Extras that are not legal add a run, so they win too.
-  expect(chase(149, 5, 119, 150)).toBeCloseTo(1 - (0.33 + 0.016) / 2, 5);
+  expect(chase(149, 5, 119, 150)).toBeCloseTo(1 - (0.33 + 0.071) / 2, 5); // five down and the last over: the tail swinging
 });
 
 test('runs help, wickets and dot balls hurt', () => {
