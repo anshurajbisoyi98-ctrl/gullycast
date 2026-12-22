@@ -7,7 +7,7 @@ import { Board, Freshness } from './Board.tsx';
 import { Celebrate, SoundSwitch } from './Celebrate.tsx';
 import { Cheers, Sides, Watching } from './Crowd.tsx';
 import { Graphs, WinChance } from './Graphs.tsx';
-import { Icon } from './icons.tsx';
+import { Icon, Logo } from './icons.tsx';
 import { Login } from './Login.tsx';
 import { Ask, Card, Chat, Feed, Leaders, Predict } from './panels.tsx';
 import { Roll } from './Score.tsx';
@@ -75,15 +75,14 @@ export function Match({ id }: { id: string }) {
     <LazyMotion features={features} strict><MotionConfig reducedMotion="user">
       <a className="skip" href="#panels">Skip to the match</a>
       <header className="bar">
-        <a href="/" className="brand">Gullycast</a>
+        <a href="/" className="brand"><Logo /><span>Gullycast</span></a>
         <Watching match={match} />
         {inn && <p className="mini" data-shown={past || (phone && on !== 'Home') || undefined} aria-hidden="true"><b><Roll value={`${inn.runs}/${inn.wickets}`} /></b> {oversText(inn.legalBalls)}</p>}
-        {session ? <button className="plain" onClick={() => setSession(null)}>Log out {session.user.name}</button> : <button className="plain" onClick={() => needLogin(() => {})}>Log in</button>}
+        {session ? <button className="ghost" onClick={() => setSession(null)}><Icon name="user" /><span>Log out {session.user.name}</span></button> : <button className="ghost" onClick={() => needLogin(() => {})}><Icon name="user" /><span>Log in</span></button>}
       </header>
       <main className="match" data-tab={on}>
         <h1 className="sr">{match.data ? `${match.data.match.teamA} v ${match.data.match.teamB}, live` : 'Live match'}</h1>
-        <Freshness match={match} />
-        <Sides match={match} />
+        <Sides match={match}><Freshness match={match} /></Sides>
         <div className="score"><Board match={match} fresh={false} heading="h2" past={record} /><span ref={board} className="gone-past" /></div>
         <WinChance match={match} />
         <div className="call-over"><Predict match={match} id={id} needLogin={needLogin} onLeaders={() => { setPart('Leaders'); show('Analysis'); }} /></div>

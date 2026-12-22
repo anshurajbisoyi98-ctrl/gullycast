@@ -202,7 +202,7 @@ function InningsCard({ inn, balls, side }: { inn: Innings; balls: Ball[]; side: 
 /** Wickets and sixes appear among the messages, so the talk makes sense later. */
 const moments = (match: LiveMatch) => (match.data?.balls ?? []).filter((b) => b.wicket || b.runsBat === 6).slice(-6).map((b) => ({
   type: 'moment' as const, id: b.seq, ts: b.ts, kind: b.wicket ? 'wicket' : 'boundary',
-  text: b.wicket ? `${b.wicket.player} is out. ${b.score.runs}/${b.score.wickets}` : `${b.batter} hits a six. ${b.score.runs}/${b.score.wickets}`,
+  text: b.wicket ? `${b.wicket.player} is out.` : `${b.batter} hits a six.`, score: `${b.score.runs}/${b.score.wickets}`,
 }));
 
 export function Chat({ match, id, needLogin }: { match: LiveMatch; id: string; needLogin: NeedLogin }) {
@@ -242,8 +242,8 @@ export function Chat({ match, id, needLogin }: { match: LiveMatch; id: string; n
       <div className="chat-window">
         <ol ref={list} tabIndex={0} aria-label="Messages" onScroll={(e) => { const l = e.currentTarget; pinned.current = l.scrollHeight - l.scrollTop - l.clientHeight < 40; if (pinned.current) setBehind(false); }}>
           {rows.map((m) => m.type === 'moment'
-            ? <li key={`b${m.id}`} className="moment" data-kind={m.kind}>{m.text}</li>
-            : <li key={m.id} className={`message${m.userId === session?.user.id ? ' me' : ''}`} data-side={m.side ?? undefined}><p className="from"><b>{m.name}</b>{m.side && <span className="tag">{teams[m.side]}</span>}</p><p>{m.text}</p></li>)}
+            ? <li key={`b${m.id}`} className="moment" data-kind={m.kind}><i className="dot" aria-hidden="true">{m.kind === 'wicket' ? 'W' : '6'}</i><p>{m.text} <span className="at">{m.score}</span></p></li>
+            : <li key={m.id} className={`message${m.userId === session?.user.id ? ' me' : ''}`} data-side={m.side ?? undefined}><i className="dot" aria-hidden="true">{[...m.name][0]?.toUpperCase()}</i><div><p className="from"><b>{m.name}</b>{m.side && <span className="tag">{teams[m.side]}</span>}</p><p>{m.text}</p></div></li>)}
           {chat.length === 0 && <li className="empty">Nobody has said anything in this room yet. Tap a line below to start.</li>}
         </ol>
         {behind && <button className="newer" onClick={toEnd}>New messages</button>}
@@ -252,7 +252,7 @@ export function Chat({ match, id, needLogin }: { match: LiveMatch; id: string; n
       <form onSubmit={(e) => { e.preventDefault(); send(text); }}>
         <label className="sr" htmlFor="chat">Message</label>
         <input id="chat" value={text} maxLength={280} autoComplete="off" placeholder="Say something" enterKeyHint="send" aria-invalid={!!error} aria-describedby="chat-error" onChange={(e) => setText(e.target.value)} />
-        <button className="round" aria-label="Send"><Icon name="up" /></button>
+        <button className="round" aria-label="Send"><Icon name="send" /></button>
       </form>
       <p id="chat-error" className="error" role="status">{error}</p>
     </Page>

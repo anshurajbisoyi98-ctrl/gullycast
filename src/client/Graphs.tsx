@@ -71,8 +71,10 @@ export function WinChance({ match }: { match: LiveMatch }) {
   return (
     <section className="page win" aria-label="Win chance">
       <header><h2>Win chance</h2></header>
-      <div className="split-names"><p data-side="a">{data.match.teamA} <b>{a}%</b></p><p data-side="b">{data.match.teamB} <b>{100 - a}%</b></p></div>
+      <p className="sr">{data.match.teamA} {a}%, {data.match.teamB} {100 - a}%</p>
+      <div className="win-names" aria-hidden="true"><span>{data.match.teamA}</span><span>{data.match.teamB}</span></div>
       <div className="split" aria-hidden="true"><i data-side="a" style={{ flexGrow: a }} /><i data-side="b" style={{ flexGrow: 100 - a }} /></div>
+      <div className="split-names" aria-hidden="true"><b data-side="a">{a}%</b><b data-side="b">{100 - a}%</b></div>
     </section>
   );
 }

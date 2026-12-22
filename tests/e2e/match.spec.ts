@@ -87,8 +87,8 @@ test('the fan room: sides, viewers, cheers and quick messages reach other fans',
   await b.getByRole('button', { name: /Chepauk Chargers/ }).click();
   await expect(a.getByRole('heading', { name: 'You’re with Bandra Breakers' })).toBeVisible();
   for (const page of [a, b]) {
-    await expect(page.getByRole('button', { name: /Bandra Breakers/ })).toContainText('1 fan here');
-    await expect(page.getByRole('button', { name: /Chepauk Chargers/ })).toContainText('1 fan here');
+    await expect(page.getByRole('button', { name: /Bandra Breakers/ })).toContainText('1 fan');
+    await expect(page.getByRole('button', { name: /Chepauk Chargers/ })).toContainText('1 fan');
     await expect(page.getByText(/^[2-9] watching/)).toBeVisible();
   }
   await Promise.all([tab(a, 'Chat'), tab(b, 'Chat')]);

@@ -1,28 +1,36 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef } from 'react';
 import { CHEERS, type Side } from '../shared/types.ts';
 import type { LiveMatch } from './useMatch.ts';
 
 const short = new Intl.NumberFormat('en', { notation: 'compact' });
-const fans = (n: number) => `${short.format(n)} ${n === 1 ? 'fan' : 'fans'} here`;
+const fans = (n: number) => `${short.format(n)} ${n === 1 ? 'fan' : 'fans'}`;
 
 export function Watching({ match }: { match: LiveMatch }) {
   const { crowd, status } = match;
   return <p className="watching" data-live={status === 'live' || undefined}><b>Live</b>{crowd && status === 'live' && <span>{short.format(crowd.watching)} watching</span>}</p>;
 }
 
+/** A shield with the team's initials, in the team's colour. The teams are made up, so their badges are too. */
+export function Crest({ team, side }: { team: string; side: Side }) {
+  const initials = team.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
+  return <svg className="crest" data-side={side} viewBox="0 0 48 54" aria-hidden="true"><path d="M24 2.5 44.5 9.5v16c0 13.5-9 21.5-20.5 26.5C12.5 47 3.5 39 3.5 25.5v-16Z" /><path className="band" d="M3.8 33h40.4" /><text x="24" y="27">{initials}</text></svg>;
+}
+
 /** Pick a side, and see how the room is split. The numbers are the fans connected right now. */
-export function Sides({ match }: { match: LiveMatch }) {
+export function Sides({ match, children }: { match: LiveMatch; children?: ReactNode }) {
   const { data, crowd, side, support } = match;
-  if (!data) return null;
+  if (!data) return <>{children}</>;
   const { a, b } = crowd ?? { a: 0, b: 0 };
   const button = (s: Side, team: string, n: number) =>
-    <button data-side={s} aria-pressed={side === s} onClick={() => support(side === s ? null : s)}><b>{team}</b><span>{fans(n)}</span></button>;
+    <button data-side={s} aria-pressed={side === s} onClick={() => support(side === s ? null : s)}><Crest team={team} side={s} /><span className="who"><b>{team}</b><span>{fans(n)}</span></span></button>;
   return (
-    <section className="page sides" aria-label="Pick your side">
-      <h2>{side ? `You’re with ${side === 'a' ? data.match.teamA : data.match.teamB}` : 'Who are you with?'}</h2>
-      <div className="sides-pick">{button('a', data.match.teamA, a)}<span className="vs" aria-hidden="true">vs</span>{button('b', data.match.teamB, b)}</div>
-      <div className="split" aria-hidden="true">{a + b > 0 ? <><i data-side="a" style={{ flexGrow: a }} /><i data-side="b" style={{ flexGrow: b }} /></> : <i />}</div>
-    </section>
+    <>
+      <h2 className="backing" data-side={side ?? undefined}>{side ? `You’re with ${side === 'a' ? data.match.teamA : data.match.teamB}` : 'Tap a team to back it'}</h2>
+      <section className="page sides" aria-label="Pick your side">
+        <div className="sides-pick">{button('a', data.match.teamA, a)}<span className="vs" aria-hidden="true">vs</span>{button('b', data.match.teamB, b)}</div>
+        {children}
+      </section>
+    </>
   );
 }
 

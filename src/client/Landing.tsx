@@ -3,6 +3,7 @@ import { BUCKETS, notation, oversText } from '../shared/scoring.ts';
 import { api, ApiError } from './api.ts';
 import { Ball } from './Ball.tsx';
 import { Freshness, kindOf } from './Board.tsx';
+import { Logo } from './icons.tsx';
 import { OverChart } from './OverChart.tsx';
 import { Roll } from './Score.tsx';
 import { type LiveMatch, useMatch } from './useMatch.ts';
@@ -77,7 +78,7 @@ export function Landing() {
   const seq = lastBall?.seq ?? 0, power = powerOf(lastBall);
   return (
     <div className="landing">
-      <header className="bar sky"><a href="/" className="brand">Gullycast</a><a href="#leagues">For leagues</a></header>
+      <header className="bar sky"><a href="/" className="brand"><Logo />Gullycast</a><a href="#leagues">For leagues</a></header>
       <main>
         <section className="hero sky">
           <div className="stage"><Ball delivery={seq} power={power} /></div>

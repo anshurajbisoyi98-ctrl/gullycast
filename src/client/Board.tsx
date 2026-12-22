@@ -58,17 +58,26 @@ export function Board({ match, heading: Heading = 'h1', fresh = true, past }: { 
       </dl>
       <p className="chase">{card.result ?? (need !== null ? `Need ${need} from ${ballsLeft} balls` : `${inn.bowlingTeam} bowling, innings ${inn.number}`)}</p>
       <p className="badges" role="status">{inn.freeHitNext && !inn.complete && <b>Free hit</b>}{hatTrick && <b>Hat-trick ball</b>}</p>
-      <ul className="crease">
+      <ul className="crease" aria-label="Batting">
         {[inn.striker, inn.nonStriker].map((n, i) => {
           const b = at(n);
-          return <li key={i} className={i === 0 && n ? 'striker' : ''}><span>{n ?? 'New batter coming in'}{i === 0 && n && <span className="sr">, on strike</span>}{!!b?.balls && <small>SR {strikeRate(b.runs, b.balls)}</small>}{n && past !== undefined && <Lately past={past} label="Last scores" items={past?.players[n]?.scores.map(chip)} />}</span>{n && <b>{b?.runs ?? 0} <small>{b?.balls ?? 0}</small></b>}</li>;
+          return <li key={i} className={i === 0 && n ? 'striker' : ''}>
+            <p><span>{n ?? 'New batter coming in'}{i === 0 && n && <span className="sr">, on strike</span>}</span>{n && <b>{b?.runs ?? 0} <small>({b?.balls ?? 0})</small></b>}</p>
+            {n && <p className="sub"><small>{b?.balls ? `SR ${strikeRate(b.runs, b.balls)}` : 'Yet to face'}</small>{past !== undefined && <Lately past={past} label="Last scores" items={past?.players[n]?.scores.map(chip)} />}</p>}
+          </li>;
         })}
-        <li><span>{bowler.name}{bowler.legalBalls > 0 && <small>Econ {runRate(bowler.runs, bowler.legalBalls).toFixed(1)}</small>}{past !== undefined && <Lately past={past} label="Last figures" items={past?.players[bowler.name]?.figures.map((f) => `${f.wickets}/${f.runs}`)} />}</span><b>{bowler.wickets}/{bowler.runs} <small>{oversText(bowler.legalBalls)}</small></b></li>
       </ul>
-      <ol className="this-over" aria-label={`Over ${over.over} so far`}>
-        {over.balls.map((n, i) => <li key={`${over.over}.${i}`} data-kind={kindOf(n)}>{n}</li>)}
-        {Array.from({ length: Math.max(0, 6 - legal) }, (_, i) => <li key={`left${i}`} className="left" aria-hidden="true" />)}
-      </ol>
+      <ul className="crease" aria-label="Bowling">
+        <li><p><span>{bowler.name}</span><b>{bowler.wickets}/{bowler.runs} <small>({oversText(bowler.legalBalls)} ov)</small></b></p>
+          <p className="sub"><small>{bowler.legalBalls > 0 ? `Econ ${runRate(bowler.runs, bowler.legalBalls).toFixed(1)}` : 'First ball to come'}</small>{past !== undefined && <Lately past={past} label="Last figures" items={past?.players[bowler.name]?.figures.map((f) => `${f.wickets}/${f.runs}`)} />}</p></li>
+      </ul>
+      <div className="over-now">
+        <span aria-hidden="true">Over {over.over}</span>
+        <ol className="this-over" aria-label={`Over ${over.over} so far`}>
+          {over.balls.map((n, i) => <li key={`${over.over}.${i}`} data-kind={kindOf(n)}>{n}</li>)}
+          {Array.from({ length: Math.max(0, 6 - legal) }, (_, i) => <li key={`left${i}`} className="left" aria-hidden="true" />)}
+        </ol>
+      </div>
       <p className="last-ball" key={ball.seq}><span>{ball.commentary}</span></p>
     </section>
   );
@@ -76,7 +85,7 @@ export function Board({ match, heading: Heading = 'h1', fresh = true, past }: { 
 
 /** What this player did in the last three matches they had a part in. The line keeps its place while it loads. */
 function Lately({ past, label, items }: { past: History | null; label: string; items?: string[] }) {
-  return <span className="lately">{!past ? '\u00a0' : items?.length ? <>{label} {items.slice(0, 3).map((s, i) => <b key={i}>{s}</b>)}</> : 'No earlier matches yet'}</span>;
+  return <span className="lately" title={items?.length ? label : undefined}>{!past ? '\u00a0' : items?.length ? <><span className="sr">{label}</span>{items.slice(0, 3).map((s, i) => <b key={i}>{s}</b>)}</> : 'No earlier matches'}</span>;
 }
 
 export const kindOf = (n: string) => (n === 'W' ? 'wicket' : /^[46]$/.test(n) ? 'boundary' : /[a-z]/.test(n) ? 'extra' : undefined);

@@ -15,16 +15,16 @@ Sky blue on night navy. We looked through the cricket and live score designs on 
 | Name | Light | Dark | Used for |
 |---|---|---|---|
 | Sky | `#8ed3ec` | same | The live score card, the top of the front page, and at night whatever you press or have chosen |
-| Navy | `#15141f` | same | The page at night, text on sky, buttons by day |
-| Ground | `#fff` | `#15141f` | The page |
-| Tint | `#edf6fa` | `#211f30` | Cards |
-| Lift | `#fff` | `#2d2b40` | Quiet buttons and chat bubbles inside a card |
-| Ink | `#15141f` | `#f5f6fb` | Text |
-| Soft | `#565a70` | `#aeb0c6` | Second-rank text |
+| Navy | `#15141f` | same | Text on sky, buttons by day |
+| Ground | `#fff` | `#0c1420` | The page (a blue slate at night) |
+| Tint | `#edf6fa` | `#111b28` | Cards |
+| Lift | `#fff` | `#1a2636` | Quiet buttons and chat bubbles inside a card |
+| Ink | `#15141f` | `#eef3f8` | Text |
+| Soft | `#565a70` | `#97a6b8` | Second-rank text |
 | Cherry | `#a8121f` | same | A wicket |
 | Grass | `#0b6f3d` | same | A four or a six |
 
-The score card is the only big block of sky on the match page, so the eye lands on the score first. A wicket turns the whole card cherry, a six turns it grass, and the next ball turns it back.
+On the match page every part is a flat slate card with one thin line around it. Labels are quiet, numbers are big, and sky blue marks only what you have chosen. The runs still needed sit in an amber box, the one warm colour on the card. Each team has a shield with its initials in its own colour; the teams are made up, so the badges are too. The fan room is one line of time: a dot for each message, six or wicket. A wicket turns the whole card cherry, a six turns it grass, and the next ball turns it back.
 
 The front page follows the device's light or dark setting. A section marked `.sky`, `.night` or `.grass` keeps its own colours, and everything inside it follows.
 
@@ -38,7 +38,7 @@ One family, Anek Latin, drawn by Ek Type in Mumbai. We host it ourselves as one 
 
 ## Shape
 
-Round things are balls or buttons. The score card has a 26 px corner and the other cards 22 px. They are flat, with no outline: the change of colour is enough.
+Round things are balls or buttons. Cards have an 18 px corner and one 1 px line. Chips are outlined; the chosen one fills with sky blue.
 
 ## Motion
 
